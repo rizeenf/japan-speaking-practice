@@ -1,0 +1,25 @@
+# env
+.env
+
+# whisper models (besar, unduh manual)
+models/*.bin
+
+# go
+backend/bin/
+*.exe
+
+# node
+node_modules/
+frontend/dist/
+
+# audio hasil generate / upload
+backend/storage/
+
+# editor/os
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# file tes audio
+/*.wav

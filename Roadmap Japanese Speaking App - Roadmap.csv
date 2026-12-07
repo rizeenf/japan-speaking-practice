@@ -1,0 +1,57 @@
+﻿Progress,0%,,,
+,,,,
+Fase,Task,Status,Belajar Go,Catatan
+0 · Persiapan,"Selesaikan A Tour of Go (basics, methods & interfaces, concurrency sekilas)",Belum,"Sintaks, struct, slice, map, error","Tanpa Claude, hemat token"
+0 · Persiapan,"Install Go, Node, Docker, ffmpeg",Belum,,
+0 · Persiapan,"Buat repo monorepo (backend/, frontend/) + taruh CLAUDE.md di root",Belum,,
+0 · Persiapan,docker-compose: PostgreSQL + whisper.cpp server (model small) + VOICEVOX engine,Belum,,Model small butuh RAM ±2 GB
+0 · Persiapan,"Tes manual: kirim file WAV ke whisper pakai curl, dapat transkrip Jepang",Belum,,
+1 · Prototipe speech,Init project Gin + endpoint GET /health,Belum,"go mod, package, routing Gin",
+1 · Prototipe speech,Endpoint POST /api/speech/transcribe: terima upload audio (multipart),Belum,"Handler, binding, file upload",
+1 · Prototipe speech,Konversi webm → WAV 16 kHz mono via ffmpeg (os/exec),Belum,"os/exec, temp file, defer",
+1 · Prototipe speech,"Client HTTP ke whisper server, parse JSON transkrip + timestamp",Belum,"net/http client, encoding/json",Jangan kirim kalimat target sebagai prompt
+1 · Prototipe speech,React: komponen Recorder (MediaRecorder) + upload + tampilkan transkrip,Belum,,Kerjakan sendiri
+1 · Prototipe speech,"Uji 10 kalimat N5, catat seberapa akurat Whisper",Belum,,"Kalau kurang, coba model medium"
+2 · Scoring engine,"Konversi teks → katakana dengan kagome + normalisasi (tanda baca, spasi, ー)",Belum,Pakai library pihak ketiga,
+2 · Scoring engine,"Pemecah mora (キャ, ッ, ン, ー dihitung satu mora)",Belum,"rune vs byte, string di Go",
+2 · Scoring engine,Alignment Levenshtein per mora + daftar mora salah/terlewat,Belum,"Slice 2D, algoritma",
+2 · Scoring engine,"Hitung accuracy, completeness, fluency, total",Belum,,"Bobot 0.6 / 0.2 / 0.2, tuning nanti"
+2 · Scoring engine,Unit test scoring (table-driven tests),Belum,Package testing,
+2 · Scoring engine,UI ScoreCard: skor + highlight mora yang salah,Belum,,Kerjakan sendiri
+3 · Auth + database,Setup golang-migrate + sqlc + pgx,Belum,"sqlc generate, pgxpool",
+3 · Auth + database,Migrasi tabel users + user_stats,Belum,,
+3 · Auth + database,Register/login: bcrypt + JWT access token + refresh token (httpOnly cookie),Belum,"Error handling, context",
+3 · Auth + database,Middleware auth Gin + protected routes,Belum,"Middleware, c.Set / c.Get",
+3 · Auth + database,"Frontend: halaman login/register, protected route, TanStack Query",Belum,,Kerjakan sendiri
+4 · Materi,"Migrasi tabel materials (jlpt_level, kind, text, kana, meaning_id, audio_path, tags)",Belum,,
+4 · Materi,"CLI cmd/seed: import JSON/CSV → DB, kana terisi otomatis",Belum,"flag, file I/O, CLI",
+4 · Materi,Seeder generate audio VOICEVOX + simpan file,Belum,,
+4 · Materi,Endpoint list materi per level + detail,Belum,"Query param, pagination",
+4 · Materi,Halaman daftar materi per level JLPT,Belum,,Kerjakan sendiri
+4 · Materi,Tulis 20 kalimat N5 pertama sendiri,Belum,,Jangan salin dari buku
+5 · Latihan + riwayat,Migrasi attempts + POST /api/practice/attempts (rekam → skor → simpan),Belum,Transaksi DB,
+5 · Latihan + riwayat,Halaman latihan: dengar contoh → rekam → skor,Belum,,
+5 · Latihan + riwayat,Halaman riwayat + skor terbaik per materi,Belum,,
+5 · Latihan + riwayat,Endpoint statistik ringkas (rata-rata skor 7 hari),Belum,SQL agregasi,
+"6 · XP, level, coin, streak",Rumus XP dari skor + anti-farming (hanya attempt terbaik per materi per hari),Belum,Service layer,
+"6 · XP, level, coin, streak",Level dari total XP + progress bar,Belum,,
+"6 · XP, level, coin, streak",Streak harian berbasis timezone user (tabel daily_activity),Belum,"Package time, time.LoadLocation",Default Asia/Jakarta
+"6 · XP, level, coin, streak",Coin dari daily drill + milestone streak,Belum,,
+"6 · XP, level, coin, streak",Tambal streak bolong pakai coin (maks 48 jam),Belum,,
+"6 · XP, level, coin, streak","Badge dasar (streak 7 hari, skor 90+ pertama, 100 attempt)",Belum,,
+7 · Daily drill,Generator daily drill per level (sama untuk semua user di tanggal itu),Belum,Seed random deterministik,
+7 · Daily drill,Halaman daily drill + target harian,Belum,,
+7 · Daily drill,Reward coin saat drill selesai,Belum,,
+8 · Shadowing,Mode shadowing: putar audio VOICEVOX → rekam → skor,Belum,,
+8 · Shadowing,Putar rekaman sendiri vs audio asli berdampingan,Belum,Serve file statis,
+8 · Shadowing,Opsi kecepatan audio (0.75x / 1x),Belum,,
+9 · Placement test,Set soal bertingkat N5 → N1,Belum,,
+9 · Placement test,Logika level awal (level tertinggi dengan rata-rata ≥ 70),Belum,,
+9 · Placement test,Onboarding: user baru → placement test → level awal,Belum,,
+10 · Rapikan & deploy,Dockerfile backend + build frontend,Belum,"Build binary, multi-stage Docker",
+10 · Rapikan & deploy,"Pilih hosting (VPS kecil, RAM ≥ 2 GB untuk Whisper)",Belum,,"Satu-satunya biaya, bisa ditunda: jalan lokal dulu"
+10 · Rapikan & deploy,Kredit VOICEVOX di halaman About,Belum,,
+Backlog,"Minimal pairs drill (つ/す, vokal panjang, っ kecil)",Belum,,
+Backlog,Analisis bunyi lemah + saran latihan otomatis,Belum,,
+Backlog,Ulangan model SRS untuk kalimat skor rendah,Belum,,
+Backlog,PWA untuk HP,Belum,,
