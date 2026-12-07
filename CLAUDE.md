@@ -101,6 +101,14 @@ cd frontend && npm run dev                 # Vite di :5173
 - Fase sekarang: **1 — Prototipe speech** (fase 0 selesai; tools: Go 1.23.3, Node 22, ffmpeg 9.1)
 - Selesai: struktur monorepo + `git init`, `docker-compose.yml` (postgres :5432, whisper :8081, voicevox :50021), `.env.example`, `.gitignore`
 - Selesai juga: ketiga container jalan; tes curl whisper OK (`今日はいい天気ですね` → `今日は良い天気ですね`).
+- Fase 1 (backend selesai, dites): Gin + `GET /health`, `POST /api/speech/transcribe` (multipart `audio` → ffmpeg → whisper → `{text, duration, segments}`), CORS manual ke `FRONTEND_URL`. Module `github.com/rizeenf/japan-speaking-practice/backend`, Gin v1.12 (go 1.25 toolchain auto). README dibuat.
+- Frontend fase 1: Vite + React 19 + TS, `useRecorder` (MediaRecorder, auto-stop 30 dtk), `Recorder`, `TranscribePage` (5 kalimat contoh hardcode), `api/client.ts` (`VITE_API_URL`). Router & TanStack Query belum dipasang (rencana fase 3).
+- Tes rekam mic di browser OK, tapi harus bicara sangat jelas supaya terdeteksi benar.
+- Pembersihan audio di `speech/ffmpeg.go` (`cleanFilter`: highpass/lowpass, afftdn, dynaudnorm, trim hening awal/akhir). Urutan penting: dynaudnorm sebelum silenceremove, kalau tidak ね di akhir terpotong (sudah dites dengan audio sintetis berisik). `ConvertToWAVRaw` tersedia untuk perbandingan.
+- Uji 10 kalimat: `go run ./cmd/evalwhisper` (rekaman di `backend/testdata/eval/01.*…10.*`, di-gitignore). Kalimat sama dengan `frontend/src/features/practice/evalSentences.ts`. Halaman app punya tombol "Simpan rekaman".
+- Baseline VOICEVOX (suara ideal): bunyi benar 10/10 tanpa filter, 9/10 dengan filter (09: 病院 → 両院, filter memperburuk audio yang sudah bersih). Latensi ~10 dtk/kalimat.
+- Temuan untuk normalisasi fase 2: を ditulis お (切ってお), angka ditulis digit (2冊), kanji vs kana (一杯/いっぱい). Bunyinya benar, jadi scoring harus menyamakan ヲ→オ, digit → bacaan, dan bandingkan di level kana.
+- Sisa fase 1: Rizki rekam 10 kalimat dengan mic → jalankan evalwhisper → putuskan filter dipakai/tidak dan perlu `medium` atau tidak. Latensi transkripsi ~10 detik untuk 2 detik audio (CPU, model small); pantau.
 - Catatan:
   - Model whisper diunduh manual ke `./models/ggml-small.bin` (tidak di-commit).
   - whisper.cpp server menganggap WAV 16 kHz; sample rate lain terbaca salah → wajib konversi ffmpeg dulu.

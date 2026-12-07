@@ -23,3 +23,7 @@ Thumbs.db
 
 # file tes audio
 /*.wav
+
+# rekaman uji (suara pribadi)
+backend/testdata/eval/*
+!backend/testdata/eval/.gitkeep

@@ -1,0 +1,107 @@
+:root {
+  --bg: #fafaf9;
+  --fg: #1c1917;
+  --muted: #78716c;
+  --card: #ffffff;
+  --border: #e7e5e4;
+  --accent: #b91c1c;
+  --accent-fg: #ffffff;
+  --error: #b91c1c;
+
+  color-scheme: light dark;
+  font-family: system-ui, 'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic', sans-serif;
+  line-height: 1.5;
+  color: var(--fg);
+  background: var(--bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1c1917;
+    --fg: #f5f5f4;
+    --muted: #a8a29e;
+    --card: #292524;
+    --border: #44403c;
+    --accent: #ef4444;
+    --error: #f87171;
+  }
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+
+.page {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2rem 1rem 4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+h1 { margin: 0; font-size: 1.75rem; }
+h2 { margin: 0 0 0.5rem; font-size: 1rem; color: var(--muted); font-weight: 600; }
+p { margin: 0; }
+
+.muted { color: var(--muted); }
+.error { color: var(--error); }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.target { font-size: 1.75rem; font-weight: 600; }
+.transcript { font-size: 1.5rem; }
+
+.recorder { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+
+button { font: inherit; cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: 0.6; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.record-btn {
+  background: var(--accent);
+  color: var(--accent-fg);
+  border: none;
+  border-radius: 999px;
+  padding: 0.75rem 1.5rem;
+  font-weight: 600;
+}
+.record-btn.is-recording { animation: pulse 1.2s ease-in-out infinite; }
+
+@keyframes pulse {
+  50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 25%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .record-btn.is-recording { animation: none; outline: 3px solid var(--accent); outline-offset: 3px; }
+}
+
+.recorder-time { font-variant-numeric: tabular-nums; color: var(--muted); }
+
+.link-btn {
+  align-self: flex-start;
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent);
+}
+
+.segments { margin: 0; padding-left: 1.25rem; }
+audio { width: 100%; }
+
+.nav-row { display: flex; justify-content: space-between; gap: 1rem; }
+a.link-btn { text-decoration: underline; }
+
+.card-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.switch { display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
+.switch input { accent-color: var(--accent); width: 1rem; height: 1rem; cursor: pointer; }
+
+.target { line-height: 2.2; }
+rt { font-size: 0.45em; font-weight: 400; color: var(--muted); }
+.furigana-hidden rt { visibility: hidden; }
