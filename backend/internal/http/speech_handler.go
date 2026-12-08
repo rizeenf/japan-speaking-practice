@@ -129,23 +129,12 @@ func internalError(c *gin.Context, err error) {
 	c.JSON(http.StatusInternalServerError, gin.H{"error": "terjadi kesalahan di server"})
 }
 
-// timing mengubah timestamp engine menjadi potongan waktu untuk fluency.
-// Kalau engine memberi timestamp per token (reazon), tiap token jadi satu
-// potongan, sehingga jeda di tengah kalimat ikut terdeteksi. Kalau engine
-// tidak memberi durasi token, End = Start dan "jeda" sedikit lebih panjang
-// dari aslinya (termasuk durasi token ~0,1–0,2 dtk), masih di bawah ambang.
-// Kalau tidak ada token, pakai segmen whisper seperti sebelumnya.
+// timing mengubah rentang waktu dari engine ke tipe milik package scoring.
+// Dua package sengaja tidak saling import, jadi konversinya di sini.
 func timing(t speech.Transcript) []scoring.Segment {
-	if len(t.Tokens) > 0 {
-		segs := make([]scoring.Segment, len(t.Tokens))
-		for i, tok := range t.Tokens {
-			end := max(tok.End, tok.Start) // End bisa 0 kalau engine tidak memberi durasi
-			segs[i] = scoring.Segment{Start: tok.Start, End: end}
-		}
-		return segs
-	}
-	segs := make([]scoring.Segment, len(t.Segments))
-	for i, s := range t.Segments {
+	spans := t.Spans()
+	segs := make([]scoring.Segment, len(spans))
+	for i, s := range spans {
 		segs[i] = scoring.Segment{Start: s.Start, End: s.End}
 	}
 	return segs

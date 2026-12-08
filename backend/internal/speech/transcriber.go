@@ -39,3 +39,33 @@ type Token struct {
 	Start float64 `json:"start"`
 	End   float64 `json:"end"`
 }
+
+// Span adalah rentang waktu bicara (detik), untuk menghitung fluency.
+type Span struct {
+	Start float64
+	End   float64
+}
+
+// Spans mengembalikan rentang waktu bicara. Kalau engine memberi
+// timestamp per token (reazon), tiap token jadi satu rentang, sehingga
+// jeda di tengah kalimat ikut terdeteksi. Kalau engine tidak memberi
+// durasi token, End = Start dan "jeda" sedikit lebih panjang dari aslinya
+// (termasuk durasi token ~0,1–0,2 dtk), masih di bawah ambang 1 dtk.
+// Kalau tidak ada token, pakai segmen whisper.
+//
+// (t Transcript) sebelum nama fungsi = receiver: Spans adalah method
+// milik Transcript, dipanggil sebagai t.Spans().
+func (t Transcript) Spans() []Span {
+	if len(t.Tokens) > 0 {
+		spans := make([]Span, len(t.Tokens))
+		for i, tok := range t.Tokens {
+			spans[i] = Span{Start: tok.Start, End: max(tok.End, tok.Start)}
+		}
+		return spans
+	}
+	spans := make([]Span, len(t.Segments))
+	for i, s := range t.Segments {
+		spans[i] = Span{Start: s.Start, End: s.End}
+	}
+	return spans
+}

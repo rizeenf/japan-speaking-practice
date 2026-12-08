@@ -33,7 +33,7 @@ Web app latihan berbicara bahasa Jepang: user membaca/menirukan kalimat, sistem 
 ├── services/reazon/             # wrapper Go ReazonSpeech (module terpisah, cgo, hanya build di Docker)
 ├── backend/
 │   ├── cmd/api/main.go          # entry point Gin
-│   ├── cmd/evalwhisper/         # evaluasi ASR (akan jadi cmd/evalstt di fase 2.5)
+│   ├── cmd/evalstt/             # evaluasi ASR: semua engine × filter on/off
 │   ├── cmd/seed/main.go         # CLI import materi (fase 4)
 │   ├── internal/
 │   │   ├── config/              # baca env
@@ -140,7 +140,7 @@ docker compose up -d                       # postgres + whisper + reazon + voice
 docker compose up -d --build reazon        # setelah mengubah services/reazon
 cd backend && go run ./cmd/api             # API di :8080 (whisper)
 cd backend && STT_ENGINE=reazon go run ./cmd/api   # API dengan reazon
-cd backend && go run ./cmd/evalstt         # evaluasi ASR (fase 2.5; sekarang: ./cmd/evalwhisper)
+cd backend && go run ./cmd/evalstt -v      # evaluasi ASR (container whisper + reazon harus jalan)
 cd backend && go test ./...
 cd backend && sqlc generate                # mulai fase 3
 cd frontend && npm run dev                 # Vite di :5173
@@ -154,7 +154,7 @@ cd frontend && npm run dev                 # Vite di :5173
 - Dockerfile backend (fase 10) harus memakai image Go ≥ 1.26 karena `go.mod`.
 - Model ASR diunduh manual ke `./models/` dan tidak di-commit.
 - `services/reazon`: `go vet`/`go build` di Windows gagal ("build constraints exclude all Go files") karena cgo mati. Itu normal; build hanya lewat Docker.
-- Model reazon tidak memberi `Durations` per token → `Token.End = Start`. Jeda dihitung dari selisih waktu mulai token (sudah ditangani `timing()` di `internal/http/speech_handler.go`).
+- Model reazon tidak memberi `Durations` per token → `Token.End = Start`. Jeda dihitung dari selisih waktu mulai token (sudah ditangani `Transcript.Spans()` di `internal/speech/transcriber.go`).
 - Kalau `docker` error `dockerDesktopLinuxEngine ... cannot find the file`, Docker Desktop belum jalan.
 
 ## Cara kerja per sesi (hemat token)
@@ -165,27 +165,42 @@ cd frontend && npm run dev                 # Vite di :5173
 ## Status
 - Fase sekarang: **2.5 — Evaluasi & pemilihan engine ASR** (fase 0, 1, 2 selesai; 2.5 setengah jalan)
 - Tools: Go 1.23.3 (auto toolchain ke 1.26), Node 22, ffmpeg 9.1, Docker Desktop
-- **Belum di-commit:** semua kerja fase 2 dan 2.5 (scoring, endpoint skor, ScoreCard, pindah hooks, Transcriber, services/reazon). Commit dulu di awal sesi berikutnya kalau Rizki minta.
+- Commit terakhir: `c095565` (fase 2.5 sebagian). **Belum di-commit:** `cmd/evalstt` (rename dari evalwhisper), `Transcript.Spans()`, hasil eval di bawah.
 
 ### Hasil yang sudah ada
 - Baseline whisper `small` + VOICEVOX (10 kalimat): bunyi benar 10/10 tanpa filter, 9/10 dengan filter. Latensi ~10 dtk per kalimat (CPU).
 - Satu kalimat VOICEVOX `今日はいい天気ですね`, kedua engine skor 100:
   - whisper: transkrip `今日は良い天気ですね`, ~10 dtk.
   - reazon: transkrip `今日はいい天気ですね` (literal), inference 0,14 dtk, endpoint skor total 0,3–0,45 dtk. Model dimuat ~11 dtk saat container start.
-- Belum ada data dari suara Rizki → **belum ada putusan engine**.
+- **Eval set benar, suara Rizki (2026-12-08, `go run ./cmd/evalstt -v`):**
+
+  | config | benar ≥ 90 | rata skor | rata latensi |
+  |---|---|---|---|
+  | whisper raw | 4/10 | 82,8 | 10,3 dtk |
+  | whisper filter | 5/10 | 91,0 | 10,4 dtk |
+  | reazon raw | 8/10 | 92,1 | 0,27 dtk |
+  | reazon filter | **9/10** | **98,2** | 0,28 dtk |
+
+  - Whisper berhalusinasi di awal kalimat (01 `はい、じゃあ、神秘を…`, 03 `ワップコーマンジー…`, 07 `上の上に…`).
+  - Kalimat 09: kedua engine mendengar 来週 sebagai `最初` (らいしゅう → さいしょ). Karena keduanya sepakat, kemungkinan memang pelafalan Rizki: kasus bagus untuk kriteria kejujuran.
+  - Kalimat 02 (切手): reazon raw `靴を`, filter `売ってを`, whisper `手を`/`1点を`. Semua engine kesulitan dengan きって di awal kalimat; cek ulang rekaman 02.
+  - Filter membantu untuk suara mic asli (beda dengan VOICEVOX): reazon 8 → 9/10, whisper 4 → 5/10. Sementara: **default filter ON**.
+  - Reazon raw kadang dapat < 100 tanpa mora salah (01: 94,4), artinya fluency turun; kemungkinan hening awal/akhir yang tidak dipotong tanpa filter. Belum diselidiki.
+  - Keanehan tampilan: kadang muncul `い→い` / `う→しょ`, yaitu Text sama atau mirip tapi Key beda karena konteks vokal panjang. Tidak mengubah skor secara berarti, tapi membingungkan di UI; perbaiki kalau sempat.
+- Arah sementara: **reazon + filter** unggul jauh di akurasi (kriteria 2) dan latensi (kriteria 3). Putusan final menunggu set *sengaja salah* (kriteria 1).
 - Tes mic di browser (whisper) jalan, tapi harus bicara sangat jelas.
 
 ### Yang selesai di fase 2.5
 - Interface `Transcriber` di `internal/speech/transcriber.go`; `WhisperClient` dan `ReazonClient` memenuhi interface (cek compile `var _ Transcriber = ...`). Helper `postWAV` dipakai bersama. Engine dipilih di `cmd/api/main.go` lewat `STT_ENGINE`.
-- `timing()` di handler: pakai token kalau ada, kalau tidak pakai segmen whisper.
+- `Transcript.Spans()` (di `speech`): pakai token kalau ada, kalau tidak pakai segmen whisper. `timing()` di handler dan `cmd/evalstt` hanya mengonversi ke `scoring.Segment`.
 - `services/reazon`: `net/http` stdlib, `POST /inference` (multipart `file`) → `{text, duration, tokens:[{text,start,end}]}`, decode dilindungi `sync.Mutex`, timestamp dibulatkan 0,01 dtk. `sherpa-onnx-go/v2` v2.0.3; `.so` disalin ke image runtime + `LD_LIBRARY_PATH`. Image 171 MB. Model `sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01` (encoder & joiner int8, decoder fp32) di `./models/reazonspeech-k2-v2/`.
 - `frontend/src/hooks/` dibuat (useRecorder, useLocalStorage dipindah).
 
 ### To-do fase 2.5 (lanjutkan dari sini)
-1. **Rizki** merekam ke `backend/testdata/eval/` lewat tombol "Simpan rekaman" (app memakai whisper atau reazon, sama saja untuk merekam):
+1. **Rizki** merekam ke `backend/testdata/eval/` lewat tombol "Simpan rekaman" (set benar 01–10 SUDAH ada):
    - set *benar*: `01.*`–`10.*` (kalimat dari `evalSentences.ts`)
    - set *sengaja salah*: ≥ 8 rekaman. Konvensi nama file dan daftar "kalimat target + jenis kesalahan" belum ditentukan; putuskan di awal sesi (usul: `w01.*`… dengan tabel target di `cmd/evalstt`).
-2. Buat `cmd/evalstt` (perluasan `cmd/evalwhisper`): semua engine × filter on/off → tabel (kalimat, transkrip, skor, mora salah, latensi). Pakai `scoring.Reader.Evaluate`, bukan normalisasi lama di evalwhisper.
+2. ~~`cmd/evalstt`~~ (selesai). Untuk set salah: tambah entri `{file: "w01", target: ..., wrong: true, note: ...}` di slice `cases` di `cmd/evalstt/main.go`; ringkasan otomatis menghitung "salah < 85".
 3. Putuskan engine + default filter sesuai kriteria di bagian *Speech-to-text*, catat hasilnya di sini, update tabel Stack. Cek ulang perlu tidaknya `writingVariants` (良い→いい) kalau reazon menang.
 
 - Fase berikutnya: **3** (DB + auth + React Router/TanStack Query; simpan attempt dengan kolom `stt_engine`).
