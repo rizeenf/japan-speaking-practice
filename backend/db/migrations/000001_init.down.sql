@@ -1,0 +1,5 @@
+DROP TABLE IF EXISTS attempts;
+DROP TABLE IF EXISTS materials;
+DROP TABLE IF EXISTS refresh_tokens;
+DROP TABLE IF EXISTS user_stats;
+DROP TABLE IF EXISTS users;

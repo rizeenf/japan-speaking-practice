@@ -1,4 +1,6 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 
 import { scoreAttempt, type ScoreResult } from '../../api/practice'
 import { extensionFor } from '../../api/speech'
@@ -6,6 +8,7 @@ import { Furigana } from '../../components/Furigana'
 import { Recorder } from '../../components/Recorder'
 import { ScoreCard } from '../../components/ScoreCard'
 import { useLocalStorage } from '../../hooks/useLocalStorage'
+import { useAuth } from '../auth/AuthContext'
 import { EVAL_SENTENCES } from './evalSentences'
 
 export function TranscribePage() {
@@ -16,6 +19,8 @@ export function TranscribePage() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [showFurigana, setShowFurigana] = useLocalStorage('showFurigana', true)
+  const { user } = useAuth()
+  const queryClient = useQueryClient()
 
   const sentence = EVAL_SENTENCES[index]
   const total = EVAL_SENTENCES.length
@@ -34,7 +39,10 @@ export function TranscribePage() {
     setError(null)
     setLoading(true)
     try {
-      setResult(await scoreAttempt(recorded, sentence.text))
+      const res = await scoreAttempt(recorded, sentence.text)
+      setResult(res)
+      // Attempt baru tersimpan: tandai cache riwayat basi supaya di-fetch ulang.
+      if (res.attempt_id) void queryClient.invalidateQueries({ queryKey: ['attempts'] })
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Terjadi kesalahan.')
     } finally {
@@ -54,6 +62,11 @@ export function TranscribePage() {
     <main className="page">
       <h1>Latihan bicara</h1>
       <p className="muted">Baca kalimat di bawah dengan suara jelas, lalu lihat skor dan mora mana yang perlu diperbaiki.</p>
+      {!user && (
+        <p className="muted">
+          Mode tamu: skor tidak disimpan. <Link to="/login">Masuk</Link> untuk menyimpan riwayat.
+        </p>
+      )}
 
       <section className="card">
         <div className="card-header">

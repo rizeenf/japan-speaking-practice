@@ -7,20 +7,35 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/rizeenf/japan-speaking-practice/backend/internal/auth"
+	"github.com/rizeenf/japan-speaking-practice/backend/internal/db"
 	"github.com/rizeenf/japan-speaking-practice/backend/internal/scoring"
 	"github.com/rizeenf/japan-speaking-practice/backend/internal/speech"
 )
 
 const maxUploadBytes = 10 << 20 // 10 MB, cukup untuk rekaman ~1 menit
 
-// NewRouter menyusun semua route. Dependency (engine STT, dll)
-// dimasukkan lewat parameter, bukan variabel global, supaya gampang dites.
-func NewRouter(stt speech.Transcriber, reader *scoring.Reader, frontendURL string) *gin.Engine {
+// Deps adalah semua dependency router. Dimasukkan lewat parameter,
+// bukan variabel global, supaya gampang dites.
+type Deps struct {
+	STT          speech.Transcriber
+	STTEngine    string // nama engine, disimpan di tiap attempt
+	Reader       *scoring.Reader
+	Pool         *pgxpool.Pool
+	Tokens       *auth.Tokens
+	FrontendURL  string
+	CookieSecure bool
+}
+
+// NewRouter menyusun semua route.
+func NewRouter(d Deps) *gin.Engine {
+	q := db.New(d.Pool)
 	r := gin.Default() // sudah termasuk middleware Logger + Recovery
 	r.MaxMultipartMemory = maxUploadBytes
 	_ = r.SetTrustedProxies(nil) // belum di belakang proxy; jangan percaya header X-Forwarded-For
-	r.Use(cors(frontendURL))
+	r.Use(cors(d.FrontendURL))
 
 	r.GET("/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
@@ -28,9 +43,18 @@ func NewRouter(stt speech.Transcriber, reader *scoring.Reader, frontendURL strin
 
 	api := r.Group("/api")
 	{
-		sh := &speechHandler{stt: stt, reader: reader}
+		ah := &authHandler{pool: d.Pool, q: q, tokens: d.Tokens, cookieSecure: d.CookieSecure}
+		api.POST("/auth/register", ah.register)
+		api.POST("/auth/login", ah.login)
+		api.POST("/auth/refresh", ah.refresh)
+		api.POST("/auth/logout", ah.logout)
+		api.GET("/me", requireAuth(d.Tokens), ah.me)
+
+		sh := &speechHandler{stt: d.STT, engine: d.STTEngine, reader: d.Reader, q: q}
 		api.POST("/speech/transcribe", sh.transcribe)
-		api.POST("/practice/score", sh.score)
+		// Tamu tetap boleh mencoba skor; attempt hanya disimpan kalau login.
+		api.POST("/practice/score", optionalAuth(d.Tokens), sh.score)
+		api.GET("/practice/attempts", requireAuth(d.Tokens), sh.listAttempts)
 	}
 
 	return r

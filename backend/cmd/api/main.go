@@ -1,17 +1,34 @@
 package main
 
 import (
+	"context"
 	"log"
 	"os/exec"
+	"time"
 
+	"github.com/rizeenf/japan-speaking-practice/backend/internal/auth"
 	"github.com/rizeenf/japan-speaking-practice/backend/internal/config"
 	apihttp "github.com/rizeenf/japan-speaking-practice/backend/internal/http" // alias: bentrok nama dengan net/http
+	"github.com/rizeenf/japan-speaking-practice/backend/internal/postgres"
 	"github.com/rizeenf/japan-speaking-practice/backend/internal/scoring"
 	"github.com/rizeenf/japan-speaking-practice/backend/internal/speech"
 )
 
 func main() {
 	cfg := config.Load()
+	if err := cfg.Validate(); err != nil {
+		log.Fatal(err)
+	}
+	if cfg.JWTSecret == "" {
+		// Dev saja: access token lama jadi tidak valid setiap restart, tapi
+		// frontend otomatis refresh (refresh token disimpan di DB).
+		s, err := auth.NewRefresh() // 32 byte acak, cukup sebagai kunci HMAC
+		if err != nil {
+			log.Fatal(err)
+		}
+		cfg.JWTSecret = s
+		log.Print("PERINGATAN: JWT_SECRET kosong, memakai secret acak sementara (dev)")
+	}
 
 	// Gagal lebih awal kalau ffmpeg tidak ada, daripada error di setiap request.
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
@@ -33,7 +50,26 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	router := apihttp.NewRouter(stt, reader, cfg.FrontendURL)
+	if err := postgres.Migrate(cfg.DatabaseURL); err != nil {
+		log.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	pool, err := postgres.Open(ctx, cfg.DatabaseURL)
+	cancel()
+	if err != nil {
+		log.Fatalf("%v (sudah `docker compose up -d postgres`?)", err)
+	}
+	defer pool.Close()
+
+	router := apihttp.NewRouter(apihttp.Deps{
+		STT:          stt,
+		STTEngine:    cfg.STTEngine,
+		Reader:       reader,
+		Pool:         pool,
+		Tokens:       auth.NewTokens(cfg.JWTSecret),
+		FrontendURL:  cfg.FrontendURL,
+		CookieSecure: cfg.CookieSecure,
+	})
 
 	log.Printf("API jalan di :%s (stt: %s)", cfg.Port, cfg.STTEngine)
 	if err := router.Run(":" + cfg.Port); err != nil {

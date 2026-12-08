@@ -12,6 +12,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/rizeenf/japan-speaking-practice/backend/internal/db"
 	"github.com/rizeenf/japan-speaking-practice/backend/internal/scoring"
 	"github.com/rizeenf/japan-speaking-practice/backend/internal/speech"
 )
@@ -20,7 +21,9 @@ const maxTargetRunes = 200 // kalimat latihan tidak akan sepanjang ini
 
 type speechHandler struct {
 	stt    speech.Transcriber // interface: whisper atau reazon
+	engine string             // "whisper" / "reazon", dicatat di attempt
 	reader *scoring.Reader
+	q      *db.Queries
 }
 
 // transcribe: POST /api/speech/transcribe
@@ -38,6 +41,7 @@ func (h *speechHandler) transcribe(c *gin.Context) {
 type scoreResponse struct {
 	Transcript string  `json:"transcript"`
 	Duration   float64 `json:"duration"`
+	AttemptID  int64   `json:"attempt_id,omitempty"` // 0 (tidak dikirim) untuk tamu
 	scoring.Result
 	// Embedding struct: field Result (accuracy, total, morae, ...) ikut
 	// "naik" ke level atas JSON, tidak bersarang di bawah key "Result".
@@ -45,7 +49,7 @@ type scoreResponse struct {
 
 // score: POST /api/practice/score
 // Multipart: "audio" + "target" (kalimat target, boleh kanji).
-// Belum menyimpan attempt ke DB; itu menyusul saat tabel attempts ada.
+// Kalau user login (lihat optionalAuth), hasilnya disimpan ke tabel attempts.
 func (h *speechHandler) score(c *gin.Context) {
 	target := strings.TrimSpace(c.PostForm("target"))
 	if target == "" {
@@ -68,7 +72,46 @@ func (h *speechHandler) score(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, scoreResponse{Transcript: t.Text, Duration: t.Duration, Result: res})
+	resp := scoreResponse{Transcript: t.Text, Duration: t.Duration, Result: res}
+
+	// c.Get mengembalikan (nilai, ada?). Tamu tidak punya userID.
+	if v, ok := c.Get(ctxUserID); ok {
+		a, err := h.q.CreateAttempt(c.Request.Context(), db.CreateAttemptParams{
+			UserID:         v.(int64), // type assertion: nilai di context bertipe any
+			Target:         target,
+			Transcript:     t.Text,
+			TranscriptKana: res.HeardKana,
+			Accuracy:       float32(res.Accuracy),
+			Completeness:   float32(res.Completeness),
+			Fluency:        float32(res.Fluency),
+			Total:          float32(res.Total),
+			SttEngine:      h.engine,
+			// MaterialID & XpEarned menyusul (fase materi & game).
+		})
+		if err != nil {
+			internalError(c, err)
+			return
+		}
+		resp.AttemptID = a.ID
+	}
+
+	c.JSON(http.StatusOK, resp)
+}
+
+// listAttempts: GET /api/practice/attempts (wajib login), 20 terbaru.
+func (h *speechHandler) listAttempts(c *gin.Context) {
+	rows, err := h.q.ListAttemptsByUser(c.Request.Context(), db.ListAttemptsByUserParams{
+		UserID: c.GetInt64(ctxUserID),
+		Limit:  20,
+	})
+	if err != nil {
+		internalError(c, err)
+		return
+	}
+	if rows == nil { // slice nil di-encode JSON jadi null; frontend butuh []
+		rows = []db.Attempt{}
+	}
+	c.JSON(http.StatusOK, gin.H{"attempts": rows})
 }
 
 // transcribeUpload membaca field "audio", mengonversi ke WAV, lalu

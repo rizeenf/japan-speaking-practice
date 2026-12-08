@@ -12,15 +12,15 @@ Web app latihan berbicara bahasa Jepang: user membaca/menirukan kalimat, sistem 
 ## Stack
 | Lapisan | Pilihan |
 |---|---|
-| Frontend | React 19 + Vite + TypeScript. React Router & TanStack Query dipasang di fase 3 (sekarang belum) |
+| Frontend | React 19 + Vite + TypeScript + React Router + TanStack Query |
 | Backend | Go + Gin v1.12. Module `github.com/rizeenf/japan-speaking-practice/backend`. `go.mod` = `go 1.26.0` (auto toolchain; Go lokal 1.23.3) |
-| Database | PostgreSQL, driver `pgx`, query via `sqlc`, migrasi via `golang-migrate` (fase 3) |
-| Auth | JWT (access token pendek + refresh token di httpOnly cookie), password `bcrypt` (fase 3) |
+| Database | PostgreSQL, driver `pgx/v5` (pool), query via `sqlc`, migrasi `golang-migrate` (di-embed, jalan otomatis saat API start) |
+| Auth | JWT (access token pendek + refresh token di httpOnly cookie), password `bcrypt`. Refresh token disimpan sebagai hash SHA-256 dan dirotasi (sekali pakai) |
 | Speech-to-text | **ReazonSpeech k2 v2 (sherpa-onnx, container :8082), filter ON** — diputuskan fase 2.5. whisper.cpp tetap ada di balik `STT_ENGINE=whisper` sebagai pembanding (lihat *Speech-to-text*) |
 | Konversi audio | `ffmpeg` dari Go (`os/exec`): webm/opus → WAV 16 kHz mono, filter pembersih opsional |
 | Teks → kana | `github.com/ikawaha/kagome/v2` v2.11.1 + kamus IPA, pakai field *pronunciation* |
 | TTS (shadowing) | VOICEVOX Engine (container). Audio digenerate saat materi di-insert, disimpan sebagai file. Fallback: `speechSynthesis` browser |
-| Infra lokal | `docker-compose.yml`: postgres :5432, whisper :8081, reazon :8082, voicevox :50021. API :8080, Vite :5173 |
+| Infra lokal | `docker-compose.yml`: postgres :5433 (host), whisper :8081, reazon :8082, voicevox :50021. API :8080, Vite :5173 |
 
 ## Struktur folder
 ```
@@ -142,7 +142,7 @@ cd backend && go run ./cmd/api             # API di :8080 (reazon, default)
 cd backend && STT_ENGINE=whisper go run ./cmd/api  # API dengan whisper (pembanding)
 cd backend && go run ./cmd/evalstt -v      # evaluasi ASR (container whisper + reazon harus jalan)
 cd backend && go test ./...
-cd backend && sqlc generate                # mulai fase 3
+cd backend && sqlc generate                # setelah mengubah db/queries atau migrasi
 cd frontend && npm run dev                 # Vite di :5173
 ```
 
@@ -155,6 +155,9 @@ cd frontend && npm run dev                 # Vite di :5173
 - Model ASR diunduh manual ke `./models/` dan tidak di-commit.
 - `services/reazon`: `go vet`/`go build` di Windows gagal ("build constraints exclude all Go files") karena cgo mati. Itu normal; build hanya lewat Docker.
 - Model reazon tidak memberi `Durations` per token → `Token.End = Start`. Jeda dihitung dari selisih waktu mulai token (sudah ditangani `Transcript.Spans()` di `internal/speech/transcriber.go`).
+- PostgreSQL bawaan Windows (service `postgresql-x64-16`) memakai port 5432 → container Postgres dipetakan ke **5433** di host. Error `role "app" does not exist` = tersambung ke Postgres Windows.
+- Drive C: hampir penuh. Cache Go dipindah ke D: lewat `go env -w`: GOCACHE/GOMODCACHE/GOBIN di `D:\Rizki\.go-cache\` (`sqlc.exe`, `migrate.exe` di `bin`, sudah di PATH user).
+- `JWT_SECRET` kosong + `COOKIE_SECURE=false` → API memakai secret acak per proses (dev). Production wajib isi ≥ 32 karakter.
 - Kalau `docker` error `dockerDesktopLinuxEngine ... cannot find the file`, Docker Desktop belum jalan.
 
 ## Cara kerja per sesi (hemat token)
@@ -163,55 +166,22 @@ cd frontend && npm run dev                 # Vite di :5173
 - Kalau ada error, mulai dari pesan error + file terkait, jangan baca seluruh project.
 
 ## Status
-- Fase sekarang: **3** (fase 0–2.5 selesai; engine = reazon + filter)
-- Tools: Go 1.23.3 (auto toolchain ke 1.26), Node 22, ffmpeg 9.1, Docker Desktop
-- Semua kerja sampai eval set benar sudah di-commit (`501cd75`). Rekaman di `testdata/eval/` tidak di-commit (gitignore).
+- Fase sekarang: **4** (fase 0–3 selesai; engine = reazon + filter)
+- Tools: Go 1.23.3 (auto toolchain ke 1.26), Node 22, ffmpeg 9.1, Docker Desktop, sqlc 1.31, migrate 4.20
 
-### Hasil yang sudah ada
-- Baseline whisper `small` + VOICEVOX (10 kalimat): bunyi benar 10/10 tanpa filter, 9/10 dengan filter. Latensi ~10 dtk per kalimat (CPU).
-- Satu kalimat VOICEVOX `今日はいい天気ですね`, kedua engine skor 100:
-  - whisper: transkrip `今日は良い天気ですね`, ~10 dtk.
-  - reazon: transkrip `今日はいい天気ですね` (literal), inference 0,14 dtk, endpoint skor total 0,3–0,45 dtk. Model dimuat ~11 dtk saat container start.
-- **Eval set benar, suara Rizki (2026-12-08, `go run ./cmd/evalstt -v`):**
+### Hasil fase 2.5 (ringkas, detail di git `3953e13`)
+- Putusan: **reazon + filter ON** (benar 9/10, rata 98,2, ~0,25 dtk). Whisper tetap di balik `STT_ENGINE`.
+- Masalah terbuka (untuk fase lanjut):
+  - Kesalahan fonetik halus (vokal panjang, ん, っ, つ→す) dikoreksi model bahasa → skor 94–100. Butuh forced alignment / confidence.
+  - Partikel salah hanya turun ke 91–95 (1 mora). Pertimbangkan bobot/ambang.
+  - Bug filter: jeda ~3 dtk + filter → kalimat terpotong (w07). Selidiki `dynaudnorm`/`afftdn` sebelum/saat fase 5.
+  - Reazon raw kadang fluency < 100 karena hening awal/akhir; tampilan mora `い→い` membingungkan.
 
-  | config | benar ≥ 90 | rata skor | rata latensi |
-  |---|---|---|---|
-  | whisper raw | 4/10 | 82,8 | 10,3 dtk |
-  | whisper filter | 5/10 | 91,0 | 10,4 dtk |
-  | reazon raw | 8/10 | 92,1 | 0,27 dtk |
-  | reazon filter | **9/10** | **98,2** | 0,28 dtk |
-
-  - Whisper berhalusinasi di awal kalimat (01 `はい、じゃあ、神秘を…`, 03 `ワップコーマンジー…`, 07 `上の上に…`).
-  - Kalimat 09: kedua engine mendengar 来週 sebagai `最初` (らいしゅう → さいしょ). Karena keduanya sepakat, kemungkinan memang pelafalan Rizki: kasus bagus untuk kriteria kejujuran.
-  - Kalimat 02 (切手): reazon raw `靴を`, filter `売ってを`, whisper `手を`/`1点を`. Semua engine kesulitan dengan きって di awal kalimat; cek ulang rekaman 02.
-  - Filter membantu untuk suara mic asli (beda dengan VOICEVOX): reazon 8 → 9/10, whisper 4 → 5/10. Sementara: **default filter ON**.
-  - Reazon raw kadang dapat < 100 tanpa mora salah (01: 94,4), artinya fluency turun; kemungkinan hening awal/akhir yang tidak dipotong tanpa filter. Belum diselidiki.
-  - Keanehan tampilan: kadang muncul `い→い` / `う→しょ`, yaitu Text sama atau mirip tapi Key beda karena konteks vokal panjang. Tidak mengubah skor secara berarti, tapi membingungkan di UI; perbaiki kalau sempat.
-- Arah sementara: **reazon + filter** unggul jauh di akurasi (kriteria 2) dan latensi (kriteria 3). Putusan final menunggu set *sengaja salah* (kriteria 1).
-- Tes mic di browser (whisper) jalan, tapi harus bicara sangat jelas.
-
-### Yang selesai di fase 2.5
-- Interface `Transcriber` di `internal/speech/transcriber.go`; `WhisperClient` dan `ReazonClient` memenuhi interface (cek compile `var _ Transcriber = ...`). Helper `postWAV` dipakai bersama. Engine dipilih di `cmd/api/main.go` lewat `STT_ENGINE`.
-- `Transcript.Spans()` (di `speech`): pakai token kalau ada, kalau tidak pakai segmen whisper. `timing()` di handler dan `cmd/evalstt` hanya mengonversi ke `scoring.Segment`.
-- `services/reazon`: `net/http` stdlib, `POST /inference` (multipart `file`) → `{text, duration, tokens:[{text,start,end}]}`, decode dilindungi `sync.Mutex`, timestamp dibulatkan 0,01 dtk. `sherpa-onnx-go/v2` v2.0.3; `.so` disalin ke image runtime + `LD_LIBRARY_PATH`. Image 171 MB. Model `sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01` (encoder & joiner int8, decoder fp32) di `./models/reazonspeech-k2-v2/`.
-- `frontend/src/hooks/` dibuat (useRecorder, useLocalStorage dipindah).
-
-### Eval set sengaja salah + putusan (2026-12-08)
-Set salah `w01`–`w10` (target & jenis salah di `cases` `cmd/evalstt` dan `evalSentences.ts`). Ringkasan lengkap:
-
-| config | benar ≥ 90 | salah < 85 | rata latensi |
-|---|---|---|---|
-| whisper raw | 4/10 | 6/10 | 9,0 dtk |
-| whisper filter | 5/10 | 6/10 | 9,1 dtk |
-| reazon raw | 8/10 | 5/10 | 0,22 dtk |
-| reazon filter | 9/10 | 4/10 | 0,25 dtk |
-
-- **Putusan: reazon + filter ON.** Whisper unggul tipis di kriteria 1, tapi "kejujurannya" kebanyakan karena halusinasi (w03 `ビデオを参加しました`, w10 `おめでとうございます`), dan gagal kriteria 2 (4–5/10). Reazon filter satu-satunya yang lolos kriteria 2. Whisper dibiarkan di balik `STT_ENGINE` (kodenya kecil), container boleh tidak dinyalakan.
-- `writingVariants` tetap dipertahankan (murah, masih berguna untuk whisper).
-- Temuan kejujuran (berlaku untuk semua engine, jadi masalah fase berikutnya, bukan pemilihan engine):
-  - Kesalahan fonetik halus **dikoreksi oleh model bahasa**: vokal panjang dipendekkan (w02, w09), ん hilang (w04), っ hilang (w10), つ→す dengan filter (w01) → skor 94–100. ASR saja tidak cukup untuk menilai pelafalan level mora; butuh pendekatan lain (mis. forced alignment / skor confidence) di fase lanjut.
-  - Partikel salah (w06) tertangkap benar (`に→を`), tapi skor 91–95 karena hanya 1 mora. Pertimbangkan bobot/ambang di tuning.
-  - Kata dilewati (w03 板, w05) dan bicara lambat (w08) turun dengan benar.
-- **Bug filter:** w07 (jeda ~3 dtk) dengan filter → reazon hanya `どこですか` (28,6), whisper kosong. Kemungkinan `dynaudnorm` mengangkat noise selama jeda. Tanpa filter reazon membaca kalimat utuh (80,0, turun karena fluency). Selidiki sebelum/saat fase 5 (misal kecilkan `g` dynaudnorm atau `afftdn` lebih kuat).
-
-- Fase berikutnya: **3** (DB + auth + React Router/TanStack Query; simpan attempt dengan kolom `stt_engine`).
+### Yang selesai di fase 3 (2026-12-08)
+- Migrasi `000001_init`: users (email unik case-insensitive), user_stats, refresh_tokens, materials, attempts. Tabel game (daily_activity, daily_drills, badges, placement) menyusul di fasenya.
+- `internal/auth` (bcrypt, JWT HS256 15 menit, refresh token acak 30 hari), `internal/postgres` (pool + migrasi embed dari `backend/db`).
+- Endpoint: `POST /api/auth/{register,login,refresh,logout}`, `GET /api/me`, `GET /api/practice/attempts`. Cookie `refresh_token` httpOnly, SameSite=Lax, path `/api/auth`.
+- `POST /api/practice/score` pakai `optionalAuth`: tamu tetap bisa, user login → attempt disimpan (dengan `stt_engine`, `attempt_id` di respons). `material_id` & `xp_earned` belum diisi.
+- Frontend: access token di memori, refresh otomatis saat 401 (satu refresh in-flight dipakai bersama karena rotasi), sesi dipulihkan saat reload. Halaman `/login`, `/register`, `/history` (RequireAuth, useQuery), mode tamu di `/`.
+- Diuji manual via curl: register/duplikat/login salah/me/refresh/reuse refresh lama → 401/logout, skor tersimpan untuk user, tidak untuk tamu. UI belum dicoba di browser.
+- Fase berikutnya: **4** (materi + `cmd/seed`: kana otomatis + audio VOICEVOX).

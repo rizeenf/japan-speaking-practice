@@ -127,3 +127,62 @@ rt { font-size: 0.45em; font-weight: 400; color: var(--muted); }
 .mora-heard { font-size: 0.55em; color: var(--error); }
 .mora-legend { font-size: 0.875rem; }
 .mora-legend .mora { font-size: 1rem; min-width: 0; }
+
+/* Navigasi */
+.nav {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1rem 1rem 0;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.nav a { color: var(--muted); text-decoration: none; font-weight: 600; }
+.nav a.active { color: var(--fg); }
+.nav-spacer { flex: 1; }
+
+/* Form login/daftar */
+.page.narrow { max-width: 24rem; }
+.form label { display: flex; flex-direction: column; gap: 0.25rem; font-weight: 600; }
+.form input {
+  font: inherit;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+}
+.form button[type='submit'] {
+  margin-top: 0.5rem;
+  background: var(--accent);
+  color: var(--accent-fg);
+  border: none;
+  border-radius: 8px;
+  padding: 0.6rem;
+  font-weight: 600;
+}
+
+/* Riwayat */
+.history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.75rem; }
+.history-item { flex-direction: row; align-items: center; gap: 1rem; padding: 1rem 1.25rem; }
+.history-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.history-target { font-size: 1.15rem; font-weight: 600; }
+.history-time { font-size: 0.85rem; }
+
+.score-badge {
+  flex-shrink: 0;
+  min-width: 3.25rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 999px;
+  text-align: center;
+  font-weight: 700;
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+}
+.score-good { background: color-mix(in srgb, #16a34a 18%, transparent); color: #15803d; }
+.score-fair { background: color-mix(in srgb, #ca8a04 20%, transparent); color: #a16207; }
+.score-poor { background: color-mix(in srgb, var(--error) 18%, transparent); color: var(--error); }
+@media (prefers-color-scheme: dark) {
+  .score-good { color: #4ade80; }
+  .score-fair { color: #facc15; }
+}
