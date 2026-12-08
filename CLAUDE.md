@@ -165,7 +165,7 @@ cd frontend && npm run dev                 # Vite di :5173
 ## Status
 - Fase sekarang: **2.5 — Evaluasi & pemilihan engine ASR** (fase 0, 1, 2 selesai; 2.5 setengah jalan)
 - Tools: Go 1.23.3 (auto toolchain ke 1.26), Node 22, ffmpeg 9.1, Docker Desktop
-- Commit terakhir: `c095565` (fase 2.5 sebagian). **Belum di-commit:** `cmd/evalstt` (rename dari evalwhisper), `Transcript.Spans()`, hasil eval di bawah.
+- Semua kerja sampai eval set benar sudah di-commit (`501cd75`). Rekaman di `testdata/eval/` tidak di-commit (gitignore).
 
 ### Hasil yang sudah ada
 - Baseline whisper `small` + VOICEVOX (10 kalimat): bunyi benar 10/10 tanpa filter, 9/10 dengan filter. Latensi ~10 dtk per kalimat (CPU).
