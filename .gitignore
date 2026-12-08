@@ -3,6 +3,8 @@
 
 # whisper models (besar, unduh manual)
 models/*.bin
+models/reazonspeech-k2-v2/
+models/*.tar.bz2
 
 # go
 backend/bin/

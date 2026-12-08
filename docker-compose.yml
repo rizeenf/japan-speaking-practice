@@ -35,6 +35,18 @@ services:
     volumes:
       - ./models:/models:ro
 
+  reazon:
+    # ReazonSpeech k2 v2 (sherpa-onnx), wrapper Go di services/reazon.
+    # Model diunduh manual ke ./models/reazonspeech-k2-v2 (lihat README).
+    build: ./services/reazon
+    restart: unless-stopped
+    environment:
+      NUM_THREADS: ${REAZON_THREADS:-4}
+    ports:
+      - "8082:8080"
+    volumes:
+      - ./models:/models:ro
+
   voicevox:
     image: voicevox/voicevox_engine:cpu-latest
     restart: unless-stopped

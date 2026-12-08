@@ -8,14 +8,15 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/rizeenf/japan-speaking-practice/backend/internal/scoring"
 	"github.com/rizeenf/japan-speaking-practice/backend/internal/speech"
 )
 
 const maxUploadBytes = 10 << 20 // 10 MB, cukup untuk rekaman ~1 menit
 
-// NewRouter menyusun semua route. Dependency (client whisper, dll)
+// NewRouter menyusun semua route. Dependency (engine STT, dll)
 // dimasukkan lewat parameter, bukan variabel global, supaya gampang dites.
-func NewRouter(whisper *speech.WhisperClient, frontendURL string) *gin.Engine {
+func NewRouter(stt speech.Transcriber, reader *scoring.Reader, frontendURL string) *gin.Engine {
 	r := gin.Default() // sudah termasuk middleware Logger + Recovery
 	r.MaxMultipartMemory = maxUploadBytes
 	_ = r.SetTrustedProxies(nil) // belum di belakang proxy; jangan percaya header X-Forwarded-For
@@ -27,8 +28,9 @@ func NewRouter(whisper *speech.WhisperClient, frontendURL string) *gin.Engine {
 
 	api := r.Group("/api")
 	{
-		sh := &speechHandler{whisper: whisper}
+		sh := &speechHandler{stt: stt, reader: reader}
 		api.POST("/speech/transcribe", sh.transcribe)
+		api.POST("/practice/score", sh.score)
 	}
 
 	return r

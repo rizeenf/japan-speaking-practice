@@ -1,23 +1,28 @@
-﻿Progress,0%,,,
+﻿Progress,31%,,,
 ,,,,
 Fase,Task,Status,Belajar Go,Catatan
 0 · Persiapan,"Selesaikan A Tour of Go (basics, methods & interfaces, concurrency sekilas)",Belum,"Sintaks, struct, slice, map, error","Tanpa Claude, hemat token"
-0 · Persiapan,"Install Go, Node, Docker, ffmpeg",Belum,,
-0 · Persiapan,"Buat repo monorepo (backend/, frontend/) + taruh CLAUDE.md di root",Belum,,
-0 · Persiapan,docker-compose: PostgreSQL + whisper.cpp server (model small) + VOICEVOX engine,Belum,,Model small butuh RAM ±2 GB
-0 · Persiapan,"Tes manual: kirim file WAV ke whisper pakai curl, dapat transkrip Jepang",Belum,,
-1 · Prototipe speech,Init project Gin + endpoint GET /health,Belum,"go mod, package, routing Gin",
-1 · Prototipe speech,Endpoint POST /api/speech/transcribe: terima upload audio (multipart),Belum,"Handler, binding, file upload",
-1 · Prototipe speech,Konversi webm → WAV 16 kHz mono via ffmpeg (os/exec),Belum,"os/exec, temp file, defer",
-1 · Prototipe speech,"Client HTTP ke whisper server, parse JSON transkrip + timestamp",Belum,"net/http client, encoding/json",Jangan kirim kalimat target sebagai prompt
-1 · Prototipe speech,React: komponen Recorder (MediaRecorder) + upload + tampilkan transkrip,Belum,,Kerjakan sendiri
-1 · Prototipe speech,"Uji 10 kalimat N5, catat seberapa akurat Whisper",Belum,,"Kalau kurang, coba model medium"
-2 · Scoring engine,"Konversi teks → katakana dengan kagome + normalisasi (tanda baca, spasi, ー)",Belum,Pakai library pihak ketiga,
-2 · Scoring engine,"Pemecah mora (キャ, ッ, ン, ー dihitung satu mora)",Belum,"rune vs byte, string di Go",
-2 · Scoring engine,Alignment Levenshtein per mora + daftar mora salah/terlewat,Belum,"Slice 2D, algoritma",
-2 · Scoring engine,"Hitung accuracy, completeness, fluency, total",Belum,,"Bobot 0.6 / 0.2 / 0.2, tuning nanti"
-2 · Scoring engine,Unit test scoring (table-driven tests),Belum,Package testing,
-2 · Scoring engine,UI ScoreCard: skor + highlight mora yang salah,Belum,,Kerjakan sendiri
+0 · Persiapan,"Install Go, Node, Docker, ffmpeg",Selesai,,
+0 · Persiapan,"Buat repo monorepo (backend/, frontend/) + taruh CLAUDE.md di root",Selesai,,
+0 · Persiapan,docker-compose: PostgreSQL + whisper.cpp server (model small) + VOICEVOX engine,Selesai,,Model small butuh RAM ±2 GB
+0 · Persiapan,"Tes manual: kirim file WAV ke whisper pakai curl, dapat transkrip Jepang",Selesai,,
+1 · Prototipe speech,Init project Gin + endpoint GET /health,Selesai,"go mod, package, routing Gin",
+1 · Prototipe speech,Endpoint POST /api/speech/transcribe: terima upload audio (multipart),Selesai,"Handler, binding, file upload",
+1 · Prototipe speech,Konversi webm → WAV 16 kHz mono via ffmpeg (os/exec),Selesai,"os/exec, temp file, defer",
+1 · Prototipe speech,"Client HTTP ke whisper server, parse JSON transkrip + timestamp",Selesai,"net/http client, encoding/json",Jangan kirim kalimat target sebagai prompt
+1 · Prototipe speech,React: komponen Recorder (MediaRecorder) + upload + tampilkan transkrip,Selesai,,Kerjakan sendiri
+1 · Prototipe speech,"Uji 10 kalimat N5, catat seberapa akurat Whisper",Proses,,Baseline VOICEVOX 10/10. Rekaman suara Rizki dipindah ke fase 2.5
+2 · Scoring engine,"Konversi teks → katakana dengan kagome + normalisasi (tanda baca, spasi, ー)",Selesai,Pakai library pihak ketiga,"kagome v2.11.1 + IPA, field pronunciation; tampilan pakai reading (hiragana/katakana)"
+2 · Scoring engine,"Pemecah mora (キャ, ッ, ン, ー dihitung satu mora)",Selesai,"rune vs byte, string di Go",
+2 · Scoring engine,Alignment Levenshtein per mora + daftar mora salah/terlewat,Selesai,"Slice 2D, algoritma",
+2 · Scoring engine,"Hitung accuracy, completeness, fluency, total",Selesai,,"Bobot 0.6 / 0.2 / 0.2, tuning nanti"
+2 · Scoring engine,Unit test scoring (table-driven tests),Selesai,Package testing,
+2 · Scoring engine,UI ScoreCard: skor + highlight mora yang salah,Selesai,,Dibuat Claude (fase 2)
+2.5 · Evaluasi engine ASR,Refactor internal/speech ke interface Transcriber (STT_ENGINE),Selesai,"Interface implisit, var _ I = (*T)(nil)",
+2.5 · Evaluasi engine ASR,Wrapper ReazonSpeech k2 v2 (sherpa-onnx) di services/reazon + container :8082,Selesai,"cgo, sync.Mutex, multi-stage Docker","Inference 0,14 dtk vs whisper ~10 dtk"
+2.5 · Evaluasi engine ASR,Rekam set benar (10) + sengaja salah (≥ 8) ke backend/testdata/eval,Belum,,Rizki
+2.5 · Evaluasi engine ASR,cmd/evalstt: semua engine × filter on/off → tabel skor & latensi,Belum,,
+2.5 · Evaluasi engine ASR,"Putuskan engine + default filter, update CLAUDE.md",Belum,,Kriteria: kejujuran > akurasi > latensi
 3 · Auth + database,Setup golang-migrate + sqlc + pgx,Belum,"sqlc generate, pgxpool",
 3 · Auth + database,Migrasi tabel users + user_stats,Belum,,
 3 · Auth + database,Register/login: bcrypt + JWT access token + refresh token (httpOnly cookie),Belum,"Error handling, context",

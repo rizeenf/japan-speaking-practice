@@ -14,26 +14,15 @@ import (
 	"time"
 )
 
-// Segment adalah potongan transkrip dengan timestamp (detik).
-// Tag `json:"..."` memberi tahu encoding/json nama field di JSON.
-type Segment struct {
-	Text  string  `json:"text"`
-	Start float64 `json:"start"`
-	End   float64 `json:"end"`
-}
-
-// Transcript adalah hasil transkripsi yang kita pakai di aplikasi.
-type Transcript struct {
-	Text     string    `json:"text"`
-	Duration float64   `json:"duration"`
-	Segments []Segment `json:"segments"`
-}
-
 // WhisperClient memanggil whisper.cpp server lewat HTTP.
 type WhisperClient struct {
 	baseURL string
 	http    *http.Client
 }
+
+// Cek saat compile bahwa *WhisperClient memenuhi Transcriber. Kalau
+// signature Transcribe berubah, build langsung gagal di sini.
+var _ Transcriber = (*WhisperClient)(nil)
 
 func NewWhisperClient(baseURL string) *WhisperClient {
 	return &WhisperClient{
@@ -47,9 +36,36 @@ func NewWhisperClient(baseURL string) *WhisperClient {
 // Sengaja TIDAK mengirim kalimat target sebagai prompt, supaya
 // transkrip tidak bias ke jawaban yang benar.
 func (c *WhisperClient) Transcribe(ctx context.Context, wavPath string) (Transcript, error) {
+	fields := map[string]string{
+		"language":        "ja",
+		"response_format": "verbose_json",
+		"temperature":     "0",
+	}
+	// Decode ke struct khusus respons whisper, lalu salin ke Transcript.
+	// Field lain di JSON whisper (tokens, dll) diabaikan encoding/json.
+	var wr struct {
+		Text     string    `json:"text"`
+		Duration float64   `json:"duration"`
+		Segments []Segment `json:"segments"`
+	}
+	if err := postWAV(ctx, c.http, c.baseURL+"/inference", wavPath, fields, &wr); err != nil {
+		return Transcript{}, fmt.Errorf("whisper: %w", err)
+	}
+
+	t := Transcript{Text: strings.TrimSpace(wr.Text), Duration: wr.Duration, Segments: wr.Segments}
+	for i := range t.Segments {
+		t.Segments[i].Text = strings.TrimSpace(t.Segments[i].Text)
+	}
+	return t, nil
+}
+
+// postWAV mengirim WAV sebagai multipart field "file" (plus field teks
+// tambahan) ke url, lalu men-decode respons JSON ke out.
+// Dipakai bersama oleh client whisper dan reazon.
+func postWAV(ctx context.Context, hc *http.Client, url, wavPath string, fields map[string]string, out any) error {
 	f, err := os.Open(wavPath)
 	if err != nil {
-		return Transcript{}, fmt.Errorf("buka wav: %w", err)
+		return fmt.Errorf("buka wav: %w", err)
 	}
 	defer f.Close() // defer: dijalankan saat fungsi selesai, apa pun jalurnya
 
@@ -59,50 +75,38 @@ func (c *WhisperClient) Transcribe(ctx context.Context, wavPath string) (Transcr
 
 	part, err := w.CreateFormFile("file", filepath.Base(wavPath))
 	if err != nil {
-		return Transcript{}, err
+		return err
 	}
 	if _, err := io.Copy(part, f); err != nil {
-		return Transcript{}, fmt.Errorf("salin wav: %w", err)
-	}
-	fields := map[string]string{
-		"language":        "ja",
-		"response_format": "verbose_json",
-		"temperature":     "0",
+		return fmt.Errorf("salin wav: %w", err)
 	}
 	for k, v := range fields {
 		if err := w.WriteField(k, v); err != nil {
-			return Transcript{}, err
+			return err
 		}
 	}
 	if err := w.Close(); err != nil { // Close menulis boundary penutup
-		return Transcript{}, err
+		return err
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/inference", &body)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, &body)
 	if err != nil {
-		return Transcript{}, err
+		return err
 	}
 	req.Header.Set("Content-Type", w.FormDataContentType())
 
-	resp, err := c.http.Do(req)
+	resp, err := hc.Do(req)
 	if err != nil {
-		return Transcript{}, fmt.Errorf("request whisper: %w", err)
+		return fmt.Errorf("request: %w", err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
-		return Transcript{}, fmt.Errorf("whisper status %d: %s", resp.StatusCode, msg)
+		return fmt.Errorf("status %d: %s", resp.StatusCode, msg)
 	}
-
-	var t Transcript
-	if err := json.NewDecoder(resp.Body).Decode(&t); err != nil {
-		return Transcript{}, fmt.Errorf("decode whisper: %w", err)
+	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+		return fmt.Errorf("decode: %w", err)
 	}
-
-	t.Text = strings.TrimSpace(t.Text)
-	for i := range t.Segments {
-		t.Segments[i].Text = strings.TrimSpace(t.Segments[i].Text)
-	}
-	return t, nil
+	return nil
 }

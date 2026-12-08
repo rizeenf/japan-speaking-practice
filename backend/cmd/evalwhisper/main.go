@@ -110,7 +110,7 @@ func main() {
 }
 
 // run mengonversi lalu mentranskripsi satu rekaman, dan mengukur waktunya.
-func run(client *speech.WhisperClient, convert converter, in, wav string) (string, time.Duration, error) {
+func run(client speech.Transcriber, convert converter, in, wav string) (string, time.Duration, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 
