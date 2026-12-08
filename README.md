@@ -1,58 +1,87 @@
 # Japanese Speaking Practice
 
-Web app latihan berbicara bahasa Jepang. User membaca atau menirukan kalimat, lalu sistem mentranskripsi ucapannya dan memberi skor (akurasi, kelengkapan, kelancaran). Ada XP, level, streak, daily drill, mode shadowing, dan placement test N5–N1.
+Web app latihan berbicara bahasa Jepang. User membaca atau menirukan kalimat, lalu sistem mentranskripsi ucapannya dan memberi skor (akurasi, kelengkapan, kelancaran) sampai ke level mora. Direncanakan juga XP, level, streak, daily drill, mode shadowing, dan placement test N5–N1.
 
 Semua komponen gratis dan bisa dijalankan lokal, tanpa layanan berbayar.
 
+## Status
+
+Sudah jalan:
+- Rekam di browser, lalu dapat skor per mora (benar / salah / terlewat).
+- Akun (daftar, masuk, keluar).
+- Riwayat latihan bagi user yang login. Tamu tetap bisa berlatih, tapi skornya tidak disimpan.
+
+Belum ada: materi dari database, XP/level/streak, daily drill, shadowing, dan placement test.
+
 ## Stack
 
-- **Frontend:** React, Vite, TypeScript, React Router, TanStack Query
+- **Frontend:** React 19, Vite, TypeScript, React Router, TanStack Query
 - **Backend:** Go, Gin
 - **Database:** PostgreSQL (pgx, sqlc, golang-migrate)
-- **Speech-to-text:** [whisper.cpp](https://github.com/ggml-org/whisper.cpp) server, model `small`
+- **Auth:** JWT access token + refresh token di cookie httpOnly, password bcrypt
+- **Speech-to-text:** [ReazonSpeech](https://research.reazon.jp/projects/ReazonSpeech/) k2 v2 lewat [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (default). [whisper.cpp](https://github.com/ggml-org/whisper.cpp) `small` tersedia sebagai pembanding.
 - **Text-to-speech:** [VOICEVOX Engine](https://github.com/VOICEVOX/voicevox_engine)
-- **Audio:** ffmpeg (konversi ke WAV 16 kHz mono)
+- **Audio:** ffmpeg (konversi ke WAV 16 kHz mono + filter pembersih)
 - **Teks ke kana:** [kagome](https://github.com/ikawaha/kagome)
 
 ## Prasyarat
 
-- Go 1.25+ (versi lebih lama akan mengunduh toolchain 1.25 otomatis)
+- Go 1.26+ (versi lebih lama mengunduh toolchain 1.26 otomatis)
 - Node.js 22+
 - Docker dan Docker Compose
 - ffmpeg di PATH
+- Opsional, hanya kalau mengubah query atau migrasi: [sqlc](https://sqlc.dev) dan [migrate](https://github.com/golang-migrate/migrate)
+
+  ```bash
+  go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
+  go install -tags postgres github.com/golang-migrate/migrate/v4/cmd/migrate@latest
+  ```
 
 ## Menjalankan lokal
 
-1. Unduh model Whisper (sekitar 466 MB) ke folder `models/`:
+1. **Unduh model ASR** ke folder `models/` (tidak di-commit).
+
+   ReazonSpeech (wajib). Kalau URL berubah, cek halaman *pretrained models* sherpa-onnx; container butuh empat file di bawah ini:
+
+   ```bash
+   curl -L -o reazon.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01.tar.bz2
+   tar xjf reazon.tar.bz2
+   mkdir -p models/reazonspeech-k2-v2
+   cp sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01/{encoder-epoch-99-avg-1.int8.onnx,decoder-epoch-99-avg-1.onnx,joiner-epoch-99-avg-1.int8.onnx,tokens.txt} models/reazonspeech-k2-v2/
+   ```
+
+   Whisper (sekitar 466 MB, opsional, hanya untuk pembanding):
 
    ```bash
    curl -L -o models/ggml-small.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin
    ```
 
-2. Opsional: salin `.env.example` ke `.env` untuk mengganti password atau model.
+2. **Opsional:** salin `.env.example` ke `.env` untuk mengganti password atau model yang dipakai Docker Compose. Backend tidak membaca `.env`; variabelnya di-export di shell (lihat *Environment variable*).
 
-3. Jalankan layanan pendukung:
+3. **Jalankan layanan pendukung:**
 
    ```bash
-   docker compose up -d
+   docker compose up -d postgres reazon voicevox
+   # whisper hanya kalau dibutuhkan: docker compose up -d whisper
    ```
 
-   | Layanan  | Port  |
-   |----------|-------|
-   | Postgres | 5432  |
-   | Whisper  | 8081  |
-   | VOICEVOX | 50021 |
+   | Layanan   | Port host | Keterangan |
+   |-----------|-----------|------------|
+   | Postgres  | 5433      | Bukan 5432, supaya tidak bentrok dengan PostgreSQL yang terpasang di host |
+   | ReazonSpeech | 8082   | Model dimuat sekitar 10 detik saat container start |
+   | Whisper   | 8081      | Opsional |
+   | VOICEVOX  | 50021     | |
 
-4. Jalankan API:
+4. **Jalankan API:**
 
    ```bash
    cd backend
    go run ./cmd/api
    ```
 
-   API berjalan di `http://localhost:8080`.
+   API berjalan di `http://localhost:8080`. Migrasi database dijalankan otomatis saat start.
 
-5. Jalankan frontend:
+5. **Jalankan frontend:**
 
    ```bash
    cd frontend
@@ -60,36 +89,72 @@ Semua komponen gratis dan bisa dijalankan lokal, tanpa layanan berbayar.
    npm run dev
    ```
 
-   Buka `http://localhost:5173`, izinkan akses mikrofon, lalu rekam. URL API bisa diganti lewat `VITE_API_URL` (lihat `frontend/.env.example`).
+   Buka `http://localhost:5173` dan izinkan akses mikrofon. URL API bisa diganti lewat `VITE_API_URL` (lihat `frontend/.env.example`).
 
 ## Endpoint
 
-| Method | Path                     | Keterangan |
-|--------|--------------------------|------------|
-| GET    | `/health`                | Cek API hidup |
-| POST   | `/api/speech/transcribe` | Upload audio (multipart, field `audio`, maks 10 MB) → transkrip + timestamp |
+| Method | Path | Auth | Keterangan |
+|--------|------|------|------------|
+| GET  | `/health` | - | Cek API hidup |
+| POST | `/api/auth/register` | - | `{email, password, display_name}` → access token + user, set cookie refresh |
+| POST | `/api/auth/login` | - | `{email, password}` → access token + user, set cookie refresh |
+| POST | `/api/auth/refresh` | cookie | Tukar refresh token dengan access token baru (refresh token dirotasi) |
+| POST | `/api/auth/logout` | cookie | Cabut refresh token |
+| GET  | `/api/me` | wajib | Profil + statistik (XP, level, streak) |
+| POST | `/api/practice/score` | opsional | Multipart `audio` + `target` → transkrip + skor. Kalau login, attempt disimpan |
+| GET  | `/api/practice/attempts` | wajib | 20 attempt terbaru |
+| POST | `/api/speech/transcribe` | - | Multipart `audio` → transkrip mentah + timestamp |
 
-Contoh:
+Access token dikirim sebagai header `Authorization: Bearer <token>`. Batas upload audio 10 MB.
+
+Contoh skor (kalimat target ditulis ke file dulu, karena teks Jepang lewat argumen curl di Git Bash bisa rusak):
 
 ```bash
-curl -F "audio=@rekaman.webm" http://localhost:8080/api/speech/transcribe
+printf '今日はいい天気ですね' > target.txt
+curl -F "audio=@rekaman.webm" -F "target=<target.txt" http://localhost:8080/api/practice/score
 ```
 
 ```json
 {
-  "text": "今日は良い天気ですね",
+  "transcript": "今日はいい天気ですね",
   "duration": 1.82,
-  "segments": [{ "text": "今日は良い天気ですね", "start": 0, "end": 1.82 }]
+  "accuracy": 100,
+  "completeness": 100,
+  "fluency": 100,
+  "total": 100,
+  "target_kana": "...",
+  "heard_kana": "...",
+  "morae": [{ "mora": "...", "status": "ok" }],
+  "extra": 0,
+  "attempt_id": 12
 }
 ```
 
+`status` per mora: `ok`, `wrong` (ada field `heard`), atau `missing`. `attempt_id` hanya muncul kalau user login.
+
 ## Environment variable (backend)
 
-| Nama           | Default                  |
-|----------------|--------------------------|
-| `PORT`         | `8080`                   |
-| `WHISPER_URL`  | `http://localhost:8081`  |
-| `FRONTEND_URL` | `http://localhost:5173`  |
+| Nama | Default | Keterangan |
+|------|---------|------------|
+| `PORT` | `8080` | |
+| `DATABASE_URL` | `postgres://app:app@localhost:5433/japanese_speaking?sslmode=disable` | |
+| `JWT_SECRET` | kosong | Wajib di production, minimal 32 karakter (`openssl rand -base64 48`). Kalau kosong di dev, API memakai secret acak per proses |
+| `COOKIE_SECURE` | `false` | `true` kalau API dilayani lewat HTTPS |
+| `FRONTEND_URL` | `http://localhost:5173` | Origin yang diizinkan CORS |
+| `STT_ENGINE` | `reazon` | `reazon` atau `whisper` |
+| `REAZON_URL` | `http://localhost:8082` | |
+| `WHISPER_URL` | `http://localhost:8081` | |
+
+## Pengembangan
+
+```bash
+cd backend && go test ./...          # test backend
+cd backend && sqlc generate          # setelah mengubah db/queries atau db/migrations
+cd backend && go run ./cmd/evalstt -v  # evaluasi engine ASR (rekaman di testdata/eval/, tidak di-commit)
+cd frontend && npm run lint && npm run build
+```
+
+Migrasi baru ditaruh di `backend/db/migrations/` dengan format `NNNNNN_nama.up.sql` / `.down.sql`. API akan menerapkannya otomatis saat start.
 
 ## Kredit
 
