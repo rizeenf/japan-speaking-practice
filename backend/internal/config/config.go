@@ -15,7 +15,7 @@ type Config struct {
 func Load() Config {
 	return Config{
 		Port:        getEnv("PORT", "8080"),
-		STTEngine:   getEnv("STT_ENGINE", "whisper"),
+		STTEngine:   getEnv("STT_ENGINE", "reazon"),
 		WhisperURL:  getEnv("WHISPER_URL", "http://localhost:8081"),
 		ReazonURL:   getEnv("REAZON_URL", "http://localhost:8082"),
 		FrontendURL: getEnv("FRONTEND_URL", "http://localhost:5173"),

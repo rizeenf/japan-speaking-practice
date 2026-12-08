@@ -44,9 +44,18 @@ var cases = []evalCase{
 	{file: "08", target: "すみません、トイレはどこですか。"},
 	{file: "09", target: "来週、病院へ行かなければなりません。"},
 	{file: "10", target: "冷たい水を一杯ください。"},
-	// Set sengaja salah (w01, w02, ...) ditambahkan di sini setelah
-	// konvensinya diputuskan, misalnya:
-	// {file: "w01", target: "切手を三枚買いました。", wrong: true, note: "っ dihilangkan (きて)"},
+	// Set sengaja salah: target tetap kalimat benar, tapi diucapkan salah
+	// sesuai note. Instruksi yang sama tampil di TranscribePage.
+	{file: "w01", target: "机の上に本が二冊あります。", wrong: true, note: "つ→す: すくえ"},
+	{file: "w02", target: "東京駅で友達に会いました。", wrong: true, note: "vokal panjang dipendekkan: ときょえき"},
+	{file: "w03", target: "切手を三枚買いました。", wrong: true, note: "っ dihilangkan: きて"},
+	{file: "w04", target: "学校まで自転車で行きます。", wrong: true, note: "ん dihilangkan: じてしゃ"},
+	{file: "w05", target: "昨日は雨でしたから、家にいました。", wrong: true, note: "kata dilewati: tanpa 家に"},
+	{file: "w06", target: "東京駅で友達に会いました。", wrong: true, note: "partikel salah: 友達を会いました"},
+	{file: "w07", target: "すみません、トイレはどこですか。", wrong: true, note: "jeda panjang (~3 dtk) setelah トイレは"},
+	{file: "w08", target: "毎朝コーヒーを飲みます。", wrong: true, note: "sangat lambat (~1 mora/dtk)"},
+	{file: "w09", target: "この靴はちょっと大きいです。", wrong: true, note: "vokal panjang dipendekkan: おきい"},
+	{file: "w10", target: "冷たい水を一杯ください。", wrong: true, note: "っ dihilangkan: いぱい"},
 }
 
 // converter adalah tipe fungsi. ConvertToWAV dan ConvertToWAVRaw punya
