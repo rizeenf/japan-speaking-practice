@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react'
 
-import { extensionFor, transcribe, type Transcript } from '../../api/speech'
+import { scoreAttempt, type ScoreResult } from '../../api/practice'
+import { extensionFor } from '../../api/speech'
 import { Furigana } from '../../components/Furigana'
 import { Recorder } from '../../components/Recorder'
-import { useLocalStorage } from '../../components/useLocalStorage'
+import { ScoreCard } from '../../components/ScoreCard'
+import { useLocalStorage } from '../../hooks/useLocalStorage'
 import { EVAL_SENTENCES } from './evalSentences'
 
 export function TranscribePage() {
   const [index, setIndex] = useState(0)
   const [audio, setAudio] = useState<Blob | null>(null)
   const [audioUrl, setAudioUrl] = useState<string | null>(null)
-  const [result, setResult] = useState<Transcript | null>(null)
+  const [result, setResult] = useState<ScoreResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [showFurigana, setShowFurigana] = useLocalStorage('showFurigana', true)
@@ -32,7 +34,7 @@ export function TranscribePage() {
     setError(null)
     setLoading(true)
     try {
-      setResult(await transcribe(recorded))
+      setResult(await scoreAttempt(recorded, sentence.text))
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Terjadi kesalahan.')
     } finally {
@@ -51,7 +53,7 @@ export function TranscribePage() {
   return (
     <main className="page">
       <h1>Latihan bicara</h1>
-      <p className="muted">Baca kalimat di bawah dengan suara jelas, lalu lihat apa yang terdengar oleh sistem.</p>
+      <p className="muted">Baca kalimat di bawah dengan suara jelas, lalu lihat skor dan mora mana yang perlu diperbaiki.</p>
 
       <section className="card">
         <div className="card-header">
@@ -89,7 +91,7 @@ export function TranscribePage() {
         </section>
       )}
 
-      {loading && <p aria-live="polite">Mentranskripsi… (bisa sampai 10–20 detik)</p>}
+      {loading && <p aria-live="polite">Menilai ucapan… (bisa sampai 10–20 detik)</p>}
 
       {error && (
         <p className="error" role="alert">
@@ -97,27 +99,7 @@ export function TranscribePage() {
         </p>
       )}
 
-      {result && (
-        <section className="card">
-          <h2>Yang terdengar</h2>
-          <p className="transcript" lang="ja">
-            {result.text || <span className="muted">(tidak ada ucapan terdeteksi)</span>}
-          </p>
-          <p className="muted">Durasi: {result.duration.toFixed(1)} detik</p>
-          {result.segments.length > 1 && (
-            <ul className="segments">
-              {result.segments.map((s, i) => (
-                <li key={i}>
-                  <span className="muted">
-                    {s.start.toFixed(1)}–{s.end.toFixed(1)}s
-                  </span>{' '}
-                  <span lang="ja">{s.text}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
+      {result && <ScoreCard result={result} />}
     </main>
   )
 }

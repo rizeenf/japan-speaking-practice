@@ -1,4 +1,4 @@
-import { useRecorder } from './useRecorder'
+import { useRecorder } from '../hooks/useRecorder'
 
 type Props = {
   onRecorded: (audio: Blob) => void
