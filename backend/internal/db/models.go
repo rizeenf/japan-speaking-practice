@@ -34,6 +34,7 @@ type Material struct {
 	AudioPath pgtype.Text        `json:"audio_path"`
 	Tags      []string           `json:"tags"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	Ruby      string             `json:"ruby"`
 }
 
 type RefreshToken struct {

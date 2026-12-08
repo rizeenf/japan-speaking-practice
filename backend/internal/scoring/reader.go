@@ -67,3 +67,9 @@ var writingVariants = strings.NewReplacer(
 func (r *Reader) Evaluate(target, transcript string, segs []Segment) (Result, error) {
 	return ScoreMorae(r.Morae(target), r.Morae(transcript), segs)
 }
+
+// Kana mengembalikan bacaan teks dalam kana (bentuk tampilan, tanpa
+// tanda baca). Dipakai seeder untuk mengisi kolom materials.kana.
+func (r *Reader) Kana(text string) string {
+	return joinText(r.Morae(text))
+}

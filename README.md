@@ -10,8 +10,9 @@ Sudah jalan:
 - Rekam di browser, lalu dapat skor per mora (benar / salah / terlewat).
 - Akun (daftar, masuk, keluar).
 - Riwayat latihan bagi user yang login. Tamu tetap bisa berlatih, tapi skornya tidak disimpan.
+- Materi latihan dari database (N5/N4: kalimat, kata, pasangan minimal) dengan furigana dan contoh suara VOICEVOX.
 
-Belum ada: materi dari database, XP/level/streak, daily drill, shadowing, dan placement test.
+Belum ada: XP/level/streak, daily drill, shadowing, dan placement test.
 
 ## Stack
 
@@ -81,7 +82,17 @@ Belum ada: materi dari database, XP/level/streak, daily drill, shadowing, dan pl
 
    API berjalan di `http://localhost:8080`. Migrasi database dijalankan otomatis saat start.
 
-5. **Jalankan frontend:**
+5. **Isi materi** (sekali, atau setiap kali `db/seed/materials.json` diubah):
+
+   ```bash
+   cd backend
+   go run ./cmd/seed            # butuh postgres + voicevox
+   go run ./cmd/seed -no-audio  # tanpa VOICEVOX; frontend memakai suara browser
+   ```
+
+   Seeder mengisi kana otomatis dan membuat audio WAV di `backend/storage/audio/`. Aman dijalankan berulang (materi dicocokkan dari jenis + teks). `-force-audio` membuat ulang semua audio.
+
+6. **Jalankan frontend:**
 
    ```bash
    cd frontend
@@ -101,8 +112,11 @@ Belum ada: materi dari database, XP/level/streak, daily drill, shadowing, dan pl
 | POST | `/api/auth/refresh` | cookie | Tukar refresh token dengan access token baru (refresh token dirotasi) |
 | POST | `/api/auth/logout` | cookie | Cabut refresh token |
 | GET  | `/api/me` | wajib | Profil + statistik (XP, level, streak) |
-| POST | `/api/practice/score` | opsional | Multipart `audio` + `target` → transkrip + skor. Kalau login, attempt disimpan |
+| POST | `/api/practice/score` | opsional | Multipart `audio` + `material_id` (atau `target` untuk kalimat bebas) → transkrip + skor. Kalau login, attempt disimpan |
 | GET  | `/api/practice/attempts` | wajib | 20 attempt terbaru |
+| GET  | `/api/materials?level=5&kind=sentence` | - | Daftar materi (filter opsional). `kind`: `sentence`, `word`, `minimal_pair` |
+| GET  | `/api/materials/:id` | - | Satu materi |
+| GET  | `/audio/:file` | - | Audio contoh VOICEVOX (`audio_url` di respons materi) |
 | POST | `/api/speech/transcribe` | - | Multipart `audio` → transkrip mentah + timestamp |
 
 Access token dikirim sebagai header `Authorization: Bearer <token>`. Batas upload audio 10 MB.
@@ -144,6 +158,9 @@ curl -F "audio=@rekaman.webm" -F "target=<target.txt" http://localhost:8080/api/
 | `STT_ENGINE` | `reazon` | `reazon` atau `whisper` |
 | `REAZON_URL` | `http://localhost:8082` | |
 | `WHISPER_URL` | `http://localhost:8081` | |
+| `VOICEVOX_URL` | `http://localhost:50021` | Dipakai `cmd/seed` |
+| `VOICEVOX_SPEAKER` | `3` | ID gaya suara (ずんだもん). Kalau diganti, ubah juga kredit di `TranscribePage.tsx` |
+| `AUDIO_DIR` | `storage/audio` | Folder audio materi, relatif ke `backend/` |
 
 ## Pengembangan
 
@@ -158,4 +175,4 @@ Migrasi baru ditaruh di `backend/db/migrations/` dengan format `NNNNNN_nama.up.s
 
 ## Kredit
 
-Audio contoh dibuat dengan VOICEVOX. Kredit karakter (`VOICEVOX:<nama karakter>`) dicantumkan di halaman aplikasi.
+Audio contoh dibuat dengan VOICEVOX (VOICEVOX:ずんだもん). Kredit dicantumkan di halaman latihan.

@@ -27,6 +27,7 @@ type Deps struct {
 	Tokens       *auth.Tokens
 	FrontendURL  string
 	CookieSecure bool
+	AudioDir     string // folder audio materi; kosong = tidak dilayani
 }
 
 // NewRouter menyusun semua route.
@@ -55,6 +56,16 @@ func NewRouter(d Deps) *gin.Engine {
 		// Tamu tetap boleh mencoba skor; attempt hanya disimpan kalau login.
 		api.POST("/practice/score", optionalAuth(d.Tokens), sh.score)
 		api.GET("/practice/attempts", requireAuth(d.Tokens), sh.listAttempts)
+
+		mh := &materialHandler{q: q}
+		api.GET("/materials", mh.list)
+		api.GET("/materials/:id", mh.get)
+	}
+
+	// File audio VOICEVOX hasil seeder: /audio/12.wav → <AudioDir>/12.wav.
+	// Static memakai http.FileServer, yang menolak path "../" keluar folder.
+	if d.AudioDir != "" {
+		r.Static("/audio", d.AudioDir)
 	}
 
 	return r

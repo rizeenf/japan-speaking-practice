@@ -4,6 +4,7 @@ package config
 import (
 	"errors"
 	"os"
+	"strconv"
 )
 
 type Config struct {
@@ -12,6 +13,10 @@ type Config struct {
 	WhisperURL  string // base URL whisper.cpp server
 	ReazonURL   string // base URL server ReazonSpeech (services/reazon)
 	FrontendURL string // origin yang diizinkan CORS
+
+	VoicevoxURL     string // base URL VOICEVOX Engine (dipakai seeder)
+	VoicevoxSpeaker int    // ID gaya suara VOICEVOX; 3 = ずんだもん (ノーマル)
+	AudioDir        string // folder file audio materi, dilayani di /audio
 
 	DatabaseURL  string
 	JWTSecret    string // kunci HMAC access token; wajib, min 32 karakter
@@ -26,6 +31,10 @@ func Load() Config {
 		WhisperURL:  getEnv("WHISPER_URL", "http://localhost:8081"),
 		ReazonURL:   getEnv("REAZON_URL", "http://localhost:8082"),
 		FrontendURL: getEnv("FRONTEND_URL", "http://localhost:5173"),
+
+		VoicevoxURL:     getEnv("VOICEVOX_URL", "http://localhost:50021"),
+		VoicevoxSpeaker: getEnvInt("VOICEVOX_SPEAKER", 3),
+		AudioDir:        getEnv("AUDIO_DIR", "storage/audio"),
 
 		DatabaseURL:  getEnv("DATABASE_URL", "postgres://app:app@localhost:5433/japanese_speaking?sslmode=disable"),
 		JWTSecret:    os.Getenv("JWT_SECRET"),
@@ -49,6 +58,14 @@ func (c Config) Validate() error {
 func getEnv(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {
 		return v
+	}
+	return fallback
+}
+
+// getEnvInt seperti getEnv, untuk angka. Nilai yang bukan angka diabaikan.
+func getEnvInt(key string, fallback int) int {
+	if n, err := strconv.Atoi(os.Getenv(key)); err == nil {
+		return n
 	}
 	return fallback
 }

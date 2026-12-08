@@ -34,7 +34,7 @@ Web app latihan berbicara bahasa Jepang: user membaca/menirukan kalimat, sistem 
 ├── backend/
 │   ├── cmd/api/main.go          # entry point Gin
 │   ├── cmd/evalstt/             # evaluasi ASR: semua engine × filter on/off
-│   ├── cmd/seed/main.go         # CLI import materi (fase 4)
+│   ├── cmd/seed/main.go         # import materi JSON → DB + kana + audio VOICEVOX
 │   ├── internal/
 │   │   ├── config/              # baca env
 │   │   ├── http/                # router, handler, middleware (CORS manual ke FRONTEND_URL)
@@ -43,12 +43,13 @@ Web app latihan berbicara bahasa Jepang: user membaca/menirukan kalimat, sistem 
 │   │   ├── auth/ material/ practice/ progress/ drill/ placement/   # fase 3+
 │   │   └── db/                  # hasil generate sqlc (jangan diedit manual)
 │   ├── testdata/eval/           # rekaman uji (di-gitignore)
-│   ├── db/migrations/  db/queries/  sqlc.yaml   # fase 3
+│   ├── db/migrations/  db/queries/  db/seed/  sqlc.yaml
+│   ├── storage/audio/           # WAV VOICEVOX hasil seeder, dilayani di /audio (di-gitignore)
 └── frontend/src/
     ├── api/                     # client.ts (VITE_API_URL), practice.ts
     ├── components/              # Recorder, ScoreCard, Furigana
     ├── hooks/                   # useRecorder (MediaRecorder, auto-stop 30 dtk), useLocalStorage
-    └── features/practice/       # TranscribePage, evalSentences.ts
+    └── features/practice/       # TranscribePage (materi dari API), SampleAudio
 ```
 
 ## Speech-to-text
@@ -84,7 +85,7 @@ type Transcript struct {
 Jalankan `go run ./cmd/evalstt` (perluasan `cmd/evalwhisper`) ke **kedua** engine dengan rekaman yang sama, lalu catat hasilnya di bagian Status.
 
 Set rekaman (`backend/testdata/eval/`):
-1. **Benar**: 10 kalimat dari `evalSentences.ts`, suara Rizki lewat mic biasa.
+1. **Benar**: 10 kalimat N5 pertama di `backend/db/seed/materials.json` (daftar juga ada di `cmd/evalstt`), suara Rizki lewat mic biasa.
 2. **Sengaja salah**, minimal 8 rekaman: `つ`→`す`, vokal panjang dipendekkan (`おばあさん`→`おばさん`), `っ` dihilangkan (`きって`→`きて`), `ん` dihilangkan, satu kata dilewati, partikel salah, jeda panjang di tengah kalimat, bicara sangat lambat.
 3. Baseline VOICEVOX (sudah ada) sebagai pembanding suara ideal.
 
@@ -166,7 +167,7 @@ cd frontend && npm run dev                 # Vite di :5173
 - Kalau ada error, mulai dari pesan error + file terkait, jangan baca seluruh project.
 
 ## Status
-- Fase sekarang: **4** (fase 0–3 selesai; engine = reazon + filter)
+- Fase sekarang: **5** (fase 0–4 selesai; engine = reazon + filter)
 - Tools: Go 1.23.3 (auto toolchain ke 1.26), Node 22, ffmpeg 9.1, Docker Desktop, sqlc 1.31, migrate 4.20
 
 ### Hasil fase 2.5 (ringkas, detail di git `3953e13`)
@@ -177,11 +178,15 @@ cd frontend && npm run dev                 # Vite di :5173
   - Bug filter: jeda ~3 dtk + filter → kalimat terpotong (w07). Selidiki `dynaudnorm`/`afftdn` sebelum/saat fase 5.
   - Reazon raw kadang fluency < 100 karena hening awal/akhir; tampilan mora `い→い` membingungkan.
 
-### Yang selesai di fase 3 (2026-12-08)
-- Migrasi `000001_init`: users (email unik case-insensitive), user_stats, refresh_tokens, materials, attempts. Tabel game (daily_activity, daily_drills, badges, placement) menyusul di fasenya.
-- `internal/auth` (bcrypt, JWT HS256 15 menit, refresh token acak 30 hari), `internal/postgres` (pool + migrasi embed dari `backend/db`).
-- Endpoint: `POST /api/auth/{register,login,refresh,logout}`, `GET /api/me`, `GET /api/practice/attempts`. Cookie `refresh_token` httpOnly, SameSite=Lax, path `/api/auth`.
-- `POST /api/practice/score` pakai `optionalAuth`: tamu tetap bisa, user login → attempt disimpan (dengan `stt_engine`, `attempt_id` di respons). `material_id` & `xp_earned` belum diisi.
-- Frontend: access token di memori, refresh otomatis saat 401 (satu refresh in-flight dipakai bersama karena rotasi), sesi dipulihkan saat reload. Halaman `/login`, `/register`, `/history` (RequireAuth, useQuery), mode tamu di `/`.
-- Diuji manual via curl: register/duplikat/login salah/me/refresh/reuse refresh lama → 401/logout, skor tersimpan untuk user, tidak untuk tamu. UI belum dicoba di browser.
-- Fase berikutnya: **4** (materi + `cmd/seed`: kana otomatis + audio VOICEVOX).
+### Fase 3 (ringkas, detail di git `b6c5053`)
+- Auth JWT + refresh token rotasi, tabel users/user_stats/refresh_tokens/materials/attempts, `/history`. Score pakai `optionalAuth` (tamu tidak disimpan). UI auth belum dicoba di browser.
+
+### Yang selesai di fase 4 (2026-12-08)
+- Migrasi `000002`: kolom `materials.ruby` (markup furigana); `text` = teks polos (target skor). Unique `(kind, text)` → kunci upsert seeder.
+- `cmd/seed`: baca `db/seed/materials.json` (`level, kind, ruby, meaning, tags`), kana = `Reader.Kana(ReadingFromRuby(ruby))` (bacaan dari furigana penulis), audio VOICEVOX → `storage/audio/<id>.wav`, `audio_path` = nama file. Idempotent; flag `-no-audio`, `-force-audio`, `-file`. 29 materi (15 N5 + 5 N4 kalimat, 5 kata, 4 pasangan minimal), semua audio sukses.
+- `internal/material` (StripRuby/ReadingFromRuby + test), `speech.VoicevoxClient` (audio_query → synthesis), config `VOICEVOX_SPEAKER` (3 = ずんだもん), `AUDIO_DIR`.
+- API: `GET /api/materials?level&kind`, `GET /api/materials/:id`, static `/audio`. `POST /api/practice/score` menerima `material_id` (target diambil dari DB, disimpan di attempt); `target` bebas tetap didukung.
+- Frontend: `TranscribePage` pakai materi dari API (filter level/jenis di localStorage), `SampleAudio` (VOICEVOX, fallback `speechSynthesis`), kredit `VOICEVOX:ずんだもん`. `evalSentences.ts` dihapus (daftar eval tetap di `cmd/evalstt`).
+- Diuji via curl: list/filter/404/level invalid, audio 200 `audio/wav`, path traversal 404, skor `material_id=1` + rekaman 01 = 100. UI belum dicoba di browser.
+- Catatan: target skor tetap teks polos lewat kagome (bukan bacaan furigana); kalau kagome salah baca kanji materi, pertimbangkan pakai bacaan furigana sebagai target.
+- Fase berikutnya: **5** (lihat roadmap; `POST /api/practice/attempts`).

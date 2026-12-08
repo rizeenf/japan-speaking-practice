@@ -32,7 +32,7 @@ type evalCase struct {
 	note   string // jenis kesalahan yang disengaja
 }
 
-// Set benar: HARUS sama dengan frontend/src/features/practice/evalSentences.ts.
+// Set benar: sama dengan 10 kalimat N5 pertama di db/seed/materials.json.
 var cases = []evalCase{
 	{file: "01", target: "毎朝コーヒーを飲みます。"},
 	{file: "02", target: "切手を三枚買いました。"},

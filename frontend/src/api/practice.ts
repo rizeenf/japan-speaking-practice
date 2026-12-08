@@ -25,10 +25,14 @@ export type ScoreResult = {
   attempt_id?: number
 }
 
-export function scoreAttempt(audio: Blob, target: string): Promise<ScoreResult> {
+/** Target = materi dari DB (teks diambil server) atau kalimat bebas. */
+export type ScoreTarget = { materialId: number } | { text: string }
+
+export function scoreAttempt(audio: Blob, target: ScoreTarget): Promise<ScoreResult> {
   const form = new FormData()
   form.append('audio', audio, `recording.${extensionFor(audio.type)}`)
-  form.append('target', target)
+  if ('materialId' in target) form.append('material_id', String(target.materialId))
+  else form.append('target', target.text)
   return apiFetch<ScoreResult>('/api/practice/score', { method: 'POST', body: form })
 }
 

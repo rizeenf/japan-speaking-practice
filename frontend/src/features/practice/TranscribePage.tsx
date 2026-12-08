@@ -1,7 +1,8 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 
+import { listMaterials, type MaterialKind } from '../../api/materials'
 import { scoreAttempt, type ScoreResult } from '../../api/practice'
 import { extensionFor } from '../../api/speech'
 import { Furigana } from '../../components/Furigana'
@@ -9,9 +10,22 @@ import { Recorder } from '../../components/Recorder'
 import { ScoreCard } from '../../components/ScoreCard'
 import { useLocalStorage } from '../../hooks/useLocalStorage'
 import { useAuth } from '../auth/AuthContext'
-import { EVAL_SENTENCES } from './evalSentences'
+import { SampleAudio } from './SampleAudio'
+
+const LEVELS = [5, 4, 3, 2, 1]
+const KINDS: { value: MaterialKind; label: string }[] = [
+  { value: 'sentence', label: 'Kalimat' },
+  { value: 'word', label: 'Kata' },
+  { value: 'minimal_pair', label: 'Pasangan minimal' },
+]
+
+// Kredit wajib sesuai ketentuan karakter VOICEVOX yang dipakai seeder
+// (VOICEVOX_SPEAKER=3). Ubah kalau speaker diganti.
+const VOICEVOX_CREDIT = 'VOICEVOX:ずんだもん'
 
 export function TranscribePage() {
+  const [level, setLevel] = useLocalStorage('practiceLevel', 5)
+  const [kind, setKind] = useLocalStorage<MaterialKind>('practiceKind', 'sentence')
   const [index, setIndex] = useState(0)
   const [audio, setAudio] = useState<Blob | null>(null)
   const [audioUrl, setAudioUrl] = useState<string | null>(null)
@@ -22,8 +36,14 @@ export function TranscribePage() {
   const { user } = useAuth()
   const queryClient = useQueryClient()
 
-  const sentence = EVAL_SENTENCES[index]
-  const total = EVAL_SENTENCES.length
+  const materials = useQuery({
+    queryKey: ['materials', level, kind],
+    queryFn: () => listMaterials(level, kind),
+    staleTime: 5 * 60 * 1000, // materi jarang berubah
+  })
+  const list = materials.data ?? []
+  const total = list.length
+  const material = total > 0 ? list[Math.min(index, total - 1)] : undefined
 
   // Lepas object URL lama supaya tidak bocor memori.
   useEffect(() => {
@@ -32,14 +52,22 @@ export function TranscribePage() {
     }
   }, [audioUrl])
 
+  function resetAttempt() {
+    setAudio(null)
+    setAudioUrl(null)
+    setResult(null)
+    setError(null)
+  }
+
   async function handleRecorded(recorded: Blob) {
+    if (!material) return
     setAudio(recorded)
     setAudioUrl(URL.createObjectURL(recorded))
     setResult(null)
     setError(null)
     setLoading(true)
     try {
-      const res = await scoreAttempt(recorded, sentence.text)
+      const res = await scoreAttempt(recorded, { materialId: material.id })
       setResult(res)
       // Attempt baru tersimpan: tandai cache riwayat basi supaya di-fetch ulang.
       if (res.attempt_id) void queryClient.invalidateQueries({ queryKey: ['attempts'] })
@@ -52,59 +80,98 @@ export function TranscribePage() {
 
   function goTo(next: number) {
     setIndex((next + total) % total)
-    setAudio(null)
-    setAudioUrl(null)
-    setResult(null)
-    setError(null)
+    resetAttempt()
+  }
+
+  function changeFilter(nextLevel: number, nextKind: MaterialKind) {
+    setLevel(nextLevel)
+    setKind(nextKind)
+    setIndex(0)
+    resetAttempt()
   }
 
   return (
     <main className="page">
       <h1>Latihan bicara</h1>
-      <p className="muted">Baca kalimat di bawah dengan suara jelas, lalu lihat skor dan mora mana yang perlu diperbaiki.</p>
+      <p className="muted">Dengarkan contoh, baca dengan suara jelas, lalu lihat skor dan mora mana yang perlu diperbaiki.</p>
       {!user && (
         <p className="muted">
           Mode tamu: skor tidak disimpan. <Link to="/login">Masuk</Link> untuk menyimpan riwayat.
         </p>
       )}
 
-      <section className="card">
-        <div className="card-header">
-          <p className="muted">
-            Kalimat {index + 1} / {total} · fokus: {sentence.focus}
-          </p>
-          <label className="switch">
-            <input type="checkbox" checked={showFurigana} onChange={(e) => setShowFurigana(e.target.checked)} />
-            Furigana
-          </label>
-        </div>
-        <p className="target" lang="ja">
-          <Furigana text={sentence.ruby} show={showFurigana} />
+      <div className="filter-row">
+        <label>
+          Level{' '}
+          <select value={level} onChange={(e) => changeFilter(Number(e.target.value), kind)} disabled={loading}>
+            {LEVELS.map((l) => (
+              <option key={l} value={l}>N{l}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Jenis{' '}
+          <select value={kind} onChange={(e) => changeFilter(level, e.target.value as MaterialKind)} disabled={loading}>
+            {KINDS.map((k) => (
+              <option key={k.value} value={k.value}>{k.label}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {materials.isPending && <p className="muted">Memuat materi…</p>}
+      {materials.isError && (
+        <p className="error" role="alert">
+          {materials.error.message}
         </p>
-        <p className="muted">{sentence.meaning}</p>
-        <div className="nav-row">
-          <button type="button" className="link-btn" onClick={() => goTo(index - 1)} disabled={loading}>
-            ← Sebelumnya
-          </button>
-          <button type="button" className="link-btn" onClick={() => goTo(index + 1)} disabled={loading}>
-            Berikutnya →
-          </button>
-        </div>
-      </section>
+      )}
+      {materials.isSuccess && !material && (
+        <p className="muted">Belum ada materi untuk pilihan ini. Jalankan <code>go run ./cmd/seed</code> di backend.</p>
+      )}
 
-      <Recorder onRecorded={handleRecorded} disabled={loading} />
+      {material && (
+        <>
+          <section className="card">
+            <div className="card-header">
+              <p className="muted">
+                {index + 1} / {total}
+                {material.tags.length > 0 && ` · fokus: ${material.tags.join(', ')}`}
+              </p>
+              <label className="switch">
+                <input type="checkbox" checked={showFurigana} onChange={(e) => setShowFurigana(e.target.checked)} />
+                Furigana
+              </label>
+            </div>
+            <p className="target" lang="ja">
+              <Furigana text={material.ruby} show={showFurigana} />
+            </p>
+            <p className="muted">{material.meaning_id}</p>
+            <SampleAudio key={material.id} material={material} />
+            <div className="nav-row">
+              <button type="button" className="link-btn" onClick={() => goTo(index - 1)} disabled={loading}>
+                ← Sebelumnya
+              </button>
+              <button type="button" className="link-btn" onClick={() => goTo(index + 1)} disabled={loading}>
+                Berikutnya →
+              </button>
+            </div>
+          </section>
 
-      {audio && audioUrl && (
+          <Recorder onRecorded={handleRecorded} disabled={loading} />
+        </>
+      )}
+
+      {audio && audioUrl && material && (
         <section className="card">
           <h2>Rekamanmu</h2>
           <audio controls src={audioUrl} />
-          <a className="link-btn" href={audioUrl} download={`${sentence.id}.${extensionFor(audio.type)}`}>
-            Simpan rekaman ({sentence.id}.{extensionFor(audio.type)})
+          <a className="link-btn" href={audioUrl} download={`material-${material.id}.${extensionFor(audio.type)}`}>
+            Simpan rekaman
           </a>
         </section>
       )}
 
-      {loading && <p aria-live="polite">Menilai ucapan… (bisa sampai 10–20 detik)</p>}
+      {loading && <p aria-live="polite">Menilai ucapan…</p>}
 
       {error && (
         <p className="error" role="alert">
@@ -113,6 +180,8 @@ export function TranscribePage() {
       )}
 
       {result && <ScoreCard result={result} />}
+
+      <footer className="credit muted">Contoh suara: {VOICEVOX_CREDIT}</footer>
     </main>
   )
 }

@@ -1,0 +1,34 @@
+[
+  { "level": 5, "kind": "sentence", "ruby": "毎朝{まいあさ}コーヒーを飲{の}みます。", "meaning": "Setiap pagi saya minum kopi.", "tags": ["vokal-panjang"] },
+  { "level": 5, "kind": "sentence", "ruby": "切手{きって}を三枚{さんまい}買{か}いました。", "meaning": "Saya membeli tiga lembar perangko.", "tags": ["sokuon", "n"] },
+  { "level": 5, "kind": "sentence", "ruby": "学校{がっこう}まで自転車{じてんしゃ}で行{い}きます。", "meaning": "Saya pergi ke sekolah naik sepeda.", "tags": ["sokuon"] },
+  { "level": 5, "kind": "sentence", "ruby": "昨日{きのう}は雨{あめ}でしたから、家{いえ}にいました。", "meaning": "Kemarin hujan, jadi saya di rumah.", "tags": ["kalimat-panjang"] },
+  { "level": 5, "kind": "sentence", "ruby": "この靴{くつ}はちょっと大{おお}きいです。", "meaning": "Sepatu ini agak besar.", "tags": ["vokal-panjang", "tsu"] },
+  { "level": 5, "kind": "sentence", "ruby": "東京駅{とうきょうえき}で友達{ともだち}に会{あ}いました。", "meaning": "Saya bertemu teman di Stasiun Tokyo.", "tags": ["vokal-panjang"] },
+  { "level": 5, "kind": "sentence", "ruby": "机{つくえ}の上{うえ}に本{ほん}が二冊{にさつ}あります。", "meaning": "Ada dua buku di atas meja.", "tags": ["tsu"] },
+  { "level": 5, "kind": "sentence", "ruby": "すみません、トイレはどこですか。", "meaning": "Permisi, toiletnya di mana?", "tags": ["su"] },
+  { "level": 5, "kind": "sentence", "ruby": "来週{らいしゅう}、病院{びょういん}へ行{い}かなければなりません。", "meaning": "Minggu depan saya harus ke rumah sakit.", "tags": ["kalimat-panjang", "yoon"] },
+  { "level": 5, "kind": "sentence", "ruby": "冷{つめ}たい水{みず}を一杯{いっぱい}ください。", "meaning": "Tolong segelas air dingin.", "tags": ["tsu", "sokuon"] },
+  { "level": 5, "kind": "sentence", "ruby": "私{わたし}の部屋{へや}は二階{にかい}にあります。", "meaning": "Kamar saya ada di lantai dua.", "tags": [] },
+  { "level": 5, "kind": "sentence", "ruby": "週末{しゅうまつ}は公園{こうえん}で散歩{さんぽ}します。", "meaning": "Akhir pekan saya jalan-jalan di taman.", "tags": ["vokal-panjang", "n"] },
+  { "level": 5, "kind": "sentence", "ruby": "駅{えき}の前{まえ}に新{あたら}しい店{みせ}ができました。", "meaning": "Ada toko baru di depan stasiun.", "tags": [] },
+  { "level": 5, "kind": "sentence", "ruby": "今日{きょう}は少{すこ}し寒{さむ}いですね。", "meaning": "Hari ini agak dingin, ya.", "tags": ["yoon"] },
+  { "level": 5, "kind": "sentence", "ruby": "姉{あね}は銀行{ぎんこう}で働{はたら}いています。", "meaning": "Kakak perempuan saya bekerja di bank.", "tags": ["n"] },
+
+  { "level": 4, "kind": "sentence", "ruby": "雨{あめ}が降{ふ}りそうなので、傘{かさ}を持{も}って行{い}きましょう。", "meaning": "Sepertinya akan hujan, ayo bawa payung.", "tags": ["kalimat-panjang", "sokuon"] },
+  { "level": 4, "kind": "sentence", "ruby": "日本語{にほんご}を話{はな}すのは、まだ難{むずか}しいです。", "meaning": "Berbicara bahasa Jepang masih sulit.", "tags": [] },
+  { "level": 4, "kind": "sentence", "ruby": "電車{でんしゃ}が遅{おく}れたので、会議{かいぎ}に間{ま}に合{あ}いませんでした。", "meaning": "Karena keretanya terlambat, saya tidak sempat ikut rapat.", "tags": ["kalimat-panjang", "n"] },
+  { "level": 4, "kind": "sentence", "ruby": "先生{せんせい}に宿題{しゅくだい}を出{だ}すのを忘{わす}れてしまいました。", "meaning": "Saya lupa menyerahkan PR ke guru.", "tags": ["vokal-panjang"] },
+  { "level": 4, "kind": "sentence", "ruby": "この料理{りょうり}は作{つく}り方{かた}が簡単{かんたん}です。", "meaning": "Cara membuat masakan ini mudah.", "tags": ["yoon", "n"] },
+
+  { "level": 5, "kind": "word", "ruby": "おばあさん", "meaning": "nenek", "tags": ["vokal-panjang"] },
+  { "level": 5, "kind": "word", "ruby": "おばさん", "meaning": "bibi", "tags": [] },
+  { "level": 5, "kind": "word", "ruby": "切手{きって}", "meaning": "perangko", "tags": ["sokuon"] },
+  { "level": 5, "kind": "word", "ruby": "病院{びょういん}", "meaning": "rumah sakit", "tags": ["yoon", "vokal-panjang"] },
+  { "level": 5, "kind": "word", "ruby": "美容院{びよういん}", "meaning": "salon kecantikan", "tags": ["vokal-panjang"] },
+
+  { "level": 5, "kind": "minimal_pair", "ruby": "来{き}て・切{き}って", "meaning": "datanglah / potonglah", "tags": ["sokuon"] },
+  { "level": 5, "kind": "minimal_pair", "ruby": "おばさん・おばあさん", "meaning": "bibi / nenek", "tags": ["vokal-panjang"] },
+  { "level": 5, "kind": "minimal_pair", "ruby": "病院{びょういん}・美容院{びよういん}", "meaning": "rumah sakit / salon kecantikan", "tags": ["yoon"] },
+  { "level": 5, "kind": "minimal_pair", "ruby": "つき・すき", "meaning": "bulan / suka", "tags": ["tsu"] }
+]

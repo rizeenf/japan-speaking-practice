@@ -2,15 +2,19 @@ package http
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/rizeenf/japan-speaking-practice/backend/internal/db"
 	"github.com/rizeenf/japan-speaking-practice/backend/internal/scoring"
@@ -48,12 +52,36 @@ type scoreResponse struct {
 }
 
 // score: POST /api/practice/score
-// Multipart: "audio" + "target" (kalimat target, boleh kanji).
+// Multipart: "audio" + salah satu dari:
+//   - "material_id": target diambil dari tabel materials (dipakai UI), atau
+//   - "target": kalimat bebas, boleh kanji.
+//
 // Kalau user login (lihat optionalAuth), hasilnya disimpan ke tabel attempts.
 func (h *speechHandler) score(c *gin.Context) {
 	target := strings.TrimSpace(c.PostForm("target"))
+	var materialID pgtype.Int8
+	if s := c.PostForm("material_id"); s != "" {
+		id, err := strconv.ParseInt(s, 10, 64)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "material_id tidak valid"})
+			return
+		}
+		m, err := h.q.GetMaterial(c.Request.Context(), id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			c.JSON(http.StatusNotFound, gin.H{"error": "materi tidak ditemukan"})
+			return
+		}
+		if err != nil {
+			internalError(c, err)
+			return
+		}
+		// Target dari DB, bukan dari client: client tidak bisa mengaku
+		// mengerjakan materi X padahal membaca kalimat lain.
+		target = m.Text
+		materialID = pgtype.Int8{Int64: m.ID, Valid: true}
+	}
 	if target == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "field 'target' wajib diisi"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "field 'target' atau 'material_id' wajib diisi"})
 		return
 	}
 	if utf8.RuneCountInString(target) > maxTargetRunes {
@@ -77,7 +105,8 @@ func (h *speechHandler) score(c *gin.Context) {
 	// c.Get mengembalikan (nilai, ada?). Tamu tidak punya userID.
 	if v, ok := c.Get(ctxUserID); ok {
 		a, err := h.q.CreateAttempt(c.Request.Context(), db.CreateAttemptParams{
-			UserID:         v.(int64), // type assertion: nilai di context bertipe any
+			UserID:         v.(int64),  // type assertion: nilai di context bertipe any
+			MaterialID:     materialID, // NULL untuk kalimat bebas
 			Target:         target,
 			Transcript:     t.Text,
 			TranscriptKana: res.HeardKana,
@@ -86,7 +115,7 @@ func (h *speechHandler) score(c *gin.Context) {
 			Fluency:        float32(res.Fluency),
 			Total:          float32(res.Total),
 			SttEngine:      h.engine,
-			// MaterialID & XpEarned menyusul (fase materi & game).
+			// XpEarned menyusul (fase game).
 		})
 		if err != nil {
 			internalError(c, err)

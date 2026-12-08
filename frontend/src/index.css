@@ -186,3 +186,7 @@ rt { font-size: 0.45em; font-weight: 400; color: var(--muted); }
   .score-good { color: #4ade80; }
   .score-fair { color: #facc15; }
 }
+
+.filter-row { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; color: var(--muted); }
+.filter-row select { font: inherit; padding: 0.25rem 0.4rem; }
+.credit { margin-top: 2rem; font-size: 0.8rem; text-align: center; }

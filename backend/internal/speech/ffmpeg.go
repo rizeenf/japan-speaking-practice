@@ -1,5 +1,5 @@
 // Package speech berisi semua yang berhubungan dengan audio:
-// konversi ffmpeg, client whisper, dan (nanti) client VOICEVOX.
+// konversi ffmpeg, client STT (whisper, reazon), dan client VOICEVOX.
 package speech
 
 import (
