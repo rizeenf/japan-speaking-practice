@@ -189,4 +189,11 @@ cd frontend && npm run dev                 # Vite di :5173
 - Frontend: `TranscribePage` pakai materi dari API (filter level/jenis di localStorage), `SampleAudio` (VOICEVOX, fallback `speechSynthesis`), kredit `VOICEVOX:ずんだもん`. `evalSentences.ts` dihapus (daftar eval tetap di `cmd/evalstt`).
 - Diuji via curl: list/filter/404/level invalid, audio 200 `audio/wav`, path traversal 404, skor `material_id=1` + rekaman 01 = 100. UI belum dicoba di browser.
 - Catatan: target skor tetap teks polos lewat kagome (bukan bacaan furigana); kalau kagome salah baca kanji materi, pertimbangkan pakai bacaan furigana sebagai target.
-- Fase berikutnya: **5** (lihat roadmap; `POST /api/practice/attempts`).
+
+### Fase 5 (2026-12-09, backend diuji via curl, UI belum di browser)
+- Migrasi `000003`: `attempts.morae` JSONB (sqlc override → `json.RawMessage`) + index `(user_id, material_id)`.
+- `POST /api/practice/score` = skor saja (tamu, tidak menyimpan; `optionalAuth` dihapus). `POST /api/practice/attempts` (login) = skor + simpan dalam transaksi (`saveAttempt`: lock `user_stats` FOR UPDATE → skor terbaik lama → insert → `last_active_date`). Respons + `attempt_id`, `prev_best`, `new_best`. Transkripsi dilakukan sebelum transaksi dibuka.
+- `GET /api/practice/best` (skor terbaik per materi), `GET /api/practice/stats` (7 hari, zona waktu user, rata-rata ditimbang jumlah attempt).
+- Frontend: latihan memakai `createAttempt` kalau login, tampil skor terbaik materi + "rekor baru"; riwayat: kartu statistik, tab Terbaru (dengan mora) / Skor terbaik.
+- `go test ./...` dan `tsc -b` lolos. Diuji via curl: migrasi 000003 jalan, attempt 1/2/3 → `new_best` true/false/false dengan `prev_best` benar, tanpa login 401, `/score` tamu tidak menyimpan, `/best` dan `/stats` sesuai, morae tersimpan. Agregat di SQL dibulatkan 1 desimal (kolom REAL → 26.200000762); `MaterialBest` sengaja TIDAK dibulatkan karena dibandingkan dengan `a.Total`.
+- Fase berikutnya: **6** (lihat roadmap CSV).

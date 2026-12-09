@@ -51,11 +51,15 @@ func NewRouter(d Deps) *gin.Engine {
 		api.POST("/auth/logout", ah.logout)
 		api.GET("/me", requireAuth(d.Tokens), ah.me)
 
-		sh := &speechHandler{stt: d.STT, engine: d.STTEngine, reader: d.Reader, q: q}
+		sh := &speechHandler{stt: d.STT, engine: d.STTEngine, reader: d.Reader, pool: d.Pool, q: q}
 		api.POST("/speech/transcribe", sh.transcribe)
-		// Tamu tetap boleh mencoba skor; attempt hanya disimpan kalau login.
-		api.POST("/practice/score", optionalAuth(d.Tokens), sh.score)
-		api.GET("/practice/attempts", requireAuth(d.Tokens), sh.listAttempts)
+		// score: menilai saja (tamu). /practice/* lainnya: wajib login.
+		api.POST("/practice/score", sh.score)
+		practice := api.Group("/practice", requireAuth(d.Tokens))
+		practice.POST("/attempts", sh.createAttempt) // menilai + menyimpan
+		practice.GET("/attempts", sh.listAttempts)
+		practice.GET("/best", sh.bestPerMaterial)
+		practice.GET("/stats", sh.stats)
 
 		mh := &materialHandler{q: q}
 		api.GET("/materials", mh.list)

@@ -7,30 +7,84 @@ package db
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const bestPerMaterial = `-- name: BestPerMaterial :many
+SELECT m.id AS material_id, m.jlpt_level, m.kind, m.text, m.ruby,
+       round(max(a.total)::numeric, 1)::float8 AS best_total,
+       count(*)::int AS attempts,
+       max(a.created_at)::timestamptz AS last_at
+FROM attempts a
+JOIN materials m ON m.id = a.material_id
+WHERE a.user_id = $1
+GROUP BY m.id
+ORDER BY last_at DESC
+`
+
+type BestPerMaterialRow struct {
+	MaterialID int64              `json:"material_id"`
+	JlptLevel  int16              `json:"jlpt_level"`
+	Kind       string             `json:"kind"`
+	Text       string             `json:"text"`
+	Ruby       string             `json:"ruby"`
+	BestTotal  float64            `json:"best_total"`
+	Attempts   int32              `json:"attempts"`
+	LastAt     pgtype.Timestamptz `json:"last_at"`
+}
+
+func (q *Queries) BestPerMaterial(ctx context.Context, userID int64) ([]BestPerMaterialRow, error) {
+	rows, err := q.db.Query(ctx, bestPerMaterial, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BestPerMaterialRow
+	for rows.Next() {
+		var i BestPerMaterialRow
+		if err := rows.Scan(
+			&i.MaterialID,
+			&i.JlptLevel,
+			&i.Kind,
+			&i.Text,
+			&i.Ruby,
+			&i.BestTotal,
+			&i.Attempts,
+			&i.LastAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createAttempt = `-- name: CreateAttempt :one
 INSERT INTO attempts (
     user_id, material_id, target, transcript, transcript_kana,
-    accuracy, completeness, fluency, total, xp_earned, stt_engine
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-RETURNING id, user_id, material_id, target, transcript, transcript_kana, accuracy, completeness, fluency, total, xp_earned, stt_engine, created_at
+    accuracy, completeness, fluency, total, xp_earned, stt_engine, morae
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+RETURNING id, user_id, material_id, target, transcript, transcript_kana, accuracy, completeness, fluency, total, xp_earned, stt_engine, created_at, morae
 `
 
 type CreateAttemptParams struct {
-	UserID         int64       `json:"user_id"`
-	MaterialID     pgtype.Int8 `json:"material_id"`
-	Target         string      `json:"target"`
-	Transcript     string      `json:"transcript"`
-	TranscriptKana string      `json:"transcript_kana"`
-	Accuracy       float32     `json:"accuracy"`
-	Completeness   float32     `json:"completeness"`
-	Fluency        float32     `json:"fluency"`
-	Total          float32     `json:"total"`
-	XpEarned       int32       `json:"xp_earned"`
-	SttEngine      string      `json:"stt_engine"`
+	UserID         int64           `json:"user_id"`
+	MaterialID     pgtype.Int8     `json:"material_id"`
+	Target         string          `json:"target"`
+	Transcript     string          `json:"transcript"`
+	TranscriptKana string          `json:"transcript_kana"`
+	Accuracy       float32         `json:"accuracy"`
+	Completeness   float32         `json:"completeness"`
+	Fluency        float32         `json:"fluency"`
+	Total          float32         `json:"total"`
+	XpEarned       int32           `json:"xp_earned"`
+	SttEngine      string          `json:"stt_engine"`
+	Morae          json.RawMessage `json:"morae"`
 }
 
 func (q *Queries) CreateAttempt(ctx context.Context, arg CreateAttemptParams) (Attempt, error) {
@@ -46,6 +100,7 @@ func (q *Queries) CreateAttempt(ctx context.Context, arg CreateAttemptParams) (A
 		arg.Total,
 		arg.XpEarned,
 		arg.SttEngine,
+		arg.Morae,
 	)
 	var i Attempt
 	err := row.Scan(
@@ -62,12 +117,59 @@ func (q *Queries) CreateAttempt(ctx context.Context, arg CreateAttemptParams) (A
 		&i.XpEarned,
 		&i.SttEngine,
 		&i.CreatedAt,
+		&i.Morae,
 	)
 	return i, err
 }
 
+const dailyStats = `-- name: DailyStats :many
+SELECT (a.created_at AT TIME ZONE u.timezone)::date AS day,
+       count(*)::int AS attempts,
+       round(avg(a.total)::numeric, 1)::float8 AS avg_total,
+       round(max(a.total)::numeric, 1)::float8 AS best_total
+FROM attempts a
+JOIN users u ON u.id = a.user_id
+WHERE a.user_id = $1
+  AND a.created_at >= (((now() AT TIME ZONE u.timezone)::date - 6) AT TIME ZONE u.timezone)
+GROUP BY day
+ORDER BY day
+`
+
+type DailyStatsRow struct {
+	Day       pgtype.Date `json:"day"`
+	Attempts  int32       `json:"attempts"`
+	AvgTotal  float64     `json:"avg_total"`
+	BestTotal float64     `json:"best_total"`
+}
+
+// Ringkasan per hari, 7 hari terakhir (termasuk hari ini) di zona waktu user.
+func (q *Queries) DailyStats(ctx context.Context, userID int64) ([]DailyStatsRow, error) {
+	rows, err := q.db.Query(ctx, dailyStats, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DailyStatsRow
+	for rows.Next() {
+		var i DailyStatsRow
+		if err := rows.Scan(
+			&i.Day,
+			&i.Attempts,
+			&i.AvgTotal,
+			&i.BestTotal,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAttemptsByUser = `-- name: ListAttemptsByUser :many
-SELECT id, user_id, material_id, target, transcript, transcript_kana, accuracy, completeness, fluency, total, xp_earned, stt_engine, created_at FROM attempts
+SELECT id, user_id, material_id, target, transcript, transcript_kana, accuracy, completeness, fluency, total, xp_earned, stt_engine, created_at, morae FROM attempts
 WHERE user_id = $1
 ORDER BY created_at DESC
 LIMIT $2
@@ -101,6 +203,7 @@ func (q *Queries) ListAttemptsByUser(ctx context.Context, arg ListAttemptsByUser
 			&i.XpEarned,
 			&i.SttEngine,
 			&i.CreatedAt,
+			&i.Morae,
 		); err != nil {
 			return nil, err
 		}
@@ -110,4 +213,53 @@ func (q *Queries) ListAttemptsByUser(ctx context.Context, arg ListAttemptsByUser
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockUserStats = `-- name: LockUserStats :one
+SELECT user_id FROM user_stats WHERE user_id = $1 FOR UPDATE
+`
+
+// Kunci baris user_stats sampai transaksi selesai. Dua attempt paralel
+// dari user yang sama jadi antre, sehingga cek "rekor baru" tidak balapan.
+func (q *Queries) LockUserStats(ctx context.Context, userID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, lockUserStats, userID)
+	var user_id int64
+	err := row.Scan(&user_id)
+	return user_id, err
+}
+
+const materialBest = `-- name: MaterialBest :one
+SELECT count(*)::int AS attempts, coalesce(max(total), 0)::float8 AS best_total
+FROM attempts
+WHERE user_id = $1 AND material_id = $2
+`
+
+type MaterialBestParams struct {
+	UserID     int64       `json:"user_id"`
+	MaterialID pgtype.Int8 `json:"material_id"`
+}
+
+type MaterialBestRow struct {
+	Attempts  int32   `json:"attempts"`
+	BestTotal float64 `json:"best_total"`
+}
+
+func (q *Queries) MaterialBest(ctx context.Context, arg MaterialBestParams) (MaterialBestRow, error) {
+	row := q.db.QueryRow(ctx, materialBest, arg.UserID, arg.MaterialID)
+	var i MaterialBestRow
+	err := row.Scan(&i.Attempts, &i.BestTotal)
+	return i, err
+}
+
+const touchLastActive = `-- name: TouchLastActive :exec
+UPDATE user_stats s
+SET last_active_date = (now() AT TIME ZONE u.timezone)::date
+FROM users u
+WHERE u.id = s.user_id AND s.user_id = $1
+`
+
+// Tanggal aktif dihitung di zona waktu user (dipakai streak di fase game).
+func (q *Queries) TouchLastActive(ctx context.Context, userID int64) error {
+	_, err := q.db.Exec(ctx, touchLastActive, userID)
+	return err
 }

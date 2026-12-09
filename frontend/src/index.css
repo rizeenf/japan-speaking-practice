@@ -168,6 +168,29 @@ rt { font-size: 0.45em; font-weight: 400; color: var(--muted); }
 .history-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
 .history-target { font-size: 1.15rem; font-weight: 600; }
 .history-time { font-size: 0.85rem; }
+.mora-row-small { font-size: 1rem; margin: 0.15rem 0; }
+
+.tabs { display: flex; gap: 0.5rem; margin: 1rem 0 0.5rem; }
+.tabs button {
+  font: inherit;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--muted);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.tabs button[aria-selected='true'] { font-weight: 700; border-width: 2px; }
+
+.stats { flex-direction: row; flex-wrap: wrap; gap: 1.5rem; align-items: flex-end; }
+.stats > div { display: flex; flex-direction: column; }
+.stat-number { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stats-caption { margin-left: auto; font-size: 0.85rem; }
+
+.best-banner { font-weight: 700; color: #15803d; }
+@media (prefers-color-scheme: dark) {
+  .best-banner { color: #4ade80; }
+}
 
 .score-badge {
   flex-shrink: 0;

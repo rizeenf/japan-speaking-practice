@@ -162,6 +162,90 @@ curl -F "audio=@rekaman.webm" -F "target=<target.txt" http://localhost:8080/api/
 | `VOICEVOX_SPEAKER` | `3` | ID gaya suara (ずんだもん). Kalau diganti, ubah juga kredit di `TranscribePage.tsx` |
 | `AUDIO_DIR` | `storage/audio` | Folder audio materi, relatif ke `backend/` |
 
+Backend membaca environment variable dari shell, bukan dari file `.env`. `.env.example` hanya contoh nilai.
+
+## Mengganti suara VOICEVOX
+
+Audio contoh dibuat sekali oleh `cmd/seed` lalu disimpan sebagai file WAV (`storage/audio/<id_materi>.wav`). Jadi mengganti speaker berarti **membuat ulang file audionya**. API dan frontend tidak perlu diubah selain teks kredit.
+
+### 1. Pastikan VOICEVOX jalan
+
+```bash
+docker compose up -d voicevox
+curl -s http://localhost:50021/version
+```
+
+### 2. Cari ID gaya suara
+
+Satu karakter punya beberapa gaya (ノーマル, あまあま, ...), dan **tiap gaya punya ID sendiri**. Yang dipakai `VOICEVOX_SPEAKER` adalah ID gaya, bukan ID karakter.
+
+```bash
+curl -s http://localhost:50021/speakers > speakers.json
+```
+
+Buka `speakers.json`. Strukturnya kira-kira:
+
+```json
+[
+  {
+    "name": "ずんだもん",
+    "styles": [
+      { "name": "ノーマル", "id": 3 },
+      { "name": "あまあま", "id": 1 }
+    ]
+  }
+]
+```
+
+Kalau ada `jq`, daftar ringkasnya bisa dicetak dengan:
+
+```bash
+curl -s http://localhost:50021/speakers | jq -r '.[] | .name as $n | .styles[] | "\(.id)\t\($n) (\(.name))"'
+```
+
+Daftar dan ID bisa berbeda antar versi engine, jadi selalu cek dari engine yang sedang jalan.
+
+### 3. Coba dengar dulu (opsional)
+
+```bash
+# Kalimat harus URL-encoded (teks Jepang dari Git Bash rusak kalau ditulis langsung).
+# %E3%81%93%E3%82%93%E3%81%AB%E3%81%A1%E3%81%AF = こんにちは
+ID=2
+curl -s -X POST "http://localhost:50021/audio_query?speaker=$ID&text=%E3%81%93%E3%82%93%E3%81%AB%E3%81%A1%E3%81%AF" > query.json
+curl -s -X POST "http://localhost:50021/synthesis?speaker=$ID" -H "Content-Type: application/json" -d @query.json > sample.wav
+```
+
+Putar `sample.wav`. Ulangi dengan ID lain sampai cocok.
+
+### 4. Cek ketentuan pemakaian karakter
+
+Tiap karakter VOICEVOX punya ketentuan sendiri (format kredit, boleh/tidaknya dipakai komersial, dll.). Bacalah di halaman karakter masing-masing di [voicevox.hiroshiba.jp](https://voicevox.hiroshiba.jp/) sebelum memakainya. Format kredit di aplikasi ini: `VOICEVOX:<nama karakter>`.
+
+### 5. Generate ulang semua audio
+
+```bash
+cd backend
+VOICEVOX_SPEAKER=2 go run ./cmd/seed -force-audio
+```
+
+`-force-audio` wajib: tanpa flag ini seeder melewati materi yang sudah punya audio. Kalau sebagian gagal (misalnya VOICEVOX belum siap), jalankan ulang perintah yang sama.
+
+Supaya pilihan speaker tidak hilang saat seeder dijalankan lagi nanti, set variabelnya permanen. Di Git Bash, tambahkan `export VOICEVOX_SPEAKER=2` ke `~/.bashrc`. Di PowerShell: `[Environment]::SetEnvironmentVariable('VOICEVOX_SPEAKER', '2', 'User')`, lalu buka terminal baru.
+
+### 6. Ubah kredit di frontend
+
+Edit konstanta `VOICEVOX_CREDIT` di `frontend/src/features/practice/TranscribePage.tsx`, misalnya:
+
+```ts
+const VOICEVOX_CREDIT = 'VOICEVOX:四国めたん'
+```
+
+Ubah juga bagian **Kredit** di README ini.
+
+### 7. Cek hasilnya
+
+Browser bisa menyimpan cache file WAV lama karena namanya tetap sama. Setelah generate ulang, lakukan hard reload (`Ctrl+Shift+R`) di halaman latihan, lalu putar contoh suara.
+
 ## Pengembangan
 
 ```bash

@@ -265,25 +265,6 @@ func requireAuth(tokens *auth.Tokens) gin.HandlerFunc {
 	}
 }
 
-// optionalAuth mengisi userID kalau token valid, tapi tetap meneruskan
-// request tamu (tanpa header). Token yang ada tapi tidak valid ditolak
-// 401, supaya frontend tahu harus refresh.
-func optionalAuth(tokens *auth.Tokens) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		if c.GetHeader("Authorization") == "" {
-			c.Next()
-			return
-		}
-		id, ok := bearerUser(c, tokens)
-		if !ok {
-			unauthorized(c)
-			return
-		}
-		c.Set(ctxUserID, id)
-		c.Next()
-	}
-}
-
 func bearerUser(c *gin.Context, tokens *auth.Tokens) (int64, bool) {
 	raw, found := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
 	if !found {

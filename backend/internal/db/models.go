@@ -5,6 +5,8 @@
 package db
 
 import (
+	"encoding/json"
+
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -22,6 +24,7 @@ type Attempt struct {
 	XpEarned       int32              `json:"xp_earned"`
 	SttEngine      string             `json:"stt_engine"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	Morae          json.RawMessage    `json:"morae"`
 }
 
 type Material struct {

@@ -9,3 +9,8 @@ sql:
         out: internal/db
         sql_package: pgx/v5
         emit_json_tags: true
+        overrides:
+          # JSONB → json.RawMessage supaya ikut ter-encode sebagai JSON
+          # (default []byte akan jadi string base64).
+          - column: attempts.morae
+            go_type: encoding/json.RawMessage

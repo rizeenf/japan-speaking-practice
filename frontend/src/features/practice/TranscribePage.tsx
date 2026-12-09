@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 
 import { listMaterials, type MaterialKind } from '../../api/materials'
-import { scoreAttempt, type ScoreResult } from '../../api/practice'
+import { createAttempt, listBest, scoreAttempt, type AttemptResult, type ScoreResult } from '../../api/practice'
 import { extensionFor } from '../../api/speech'
 import { Furigana } from '../../components/Furigana'
 import { Recorder } from '../../components/Recorder'
@@ -29,7 +29,7 @@ export function TranscribePage() {
   const [index, setIndex] = useState(0)
   const [audio, setAudio] = useState<Blob | null>(null)
   const [audioUrl, setAudioUrl] = useState<string | null>(null)
-  const [result, setResult] = useState<ScoreResult | null>(null)
+  const [result, setResult] = useState<ScoreResult | AttemptResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [showFurigana, setShowFurigana] = useLocalStorage('showFurigana', true)
@@ -44,6 +44,10 @@ export function TranscribePage() {
   const list = materials.data ?? []
   const total = list.length
   const material = total > 0 ? list[Math.min(index, total - 1)] : undefined
+
+  // Skor terbaik per materi; hanya untuk user login.
+  const best = useQuery({ queryKey: ['best'], queryFn: listBest, enabled: !!user })
+  const materialBest = material && best.data?.find((b) => b.material_id === material.id)
 
   // Lepas object URL lama supaya tidak bocor memori.
   useEffect(() => {
@@ -67,10 +71,14 @@ export function TranscribePage() {
     setError(null)
     setLoading(true)
     try {
-      const res = await scoreAttempt(recorded, { materialId: material.id })
-      setResult(res)
-      // Attempt baru tersimpan: tandai cache riwayat basi supaya di-fetch ulang.
-      if (res.attempt_id) void queryClient.invalidateQueries({ queryKey: ['attempts'] })
+      const target = { materialId: material.id }
+      if (user) {
+        setResult(await createAttempt(recorded, target))
+        // Attempt baru tersimpan: tandai cache riwayat/statistik basi supaya di-fetch ulang.
+        for (const key of ['attempts', 'best', 'stats']) void queryClient.invalidateQueries({ queryKey: [key] })
+      } else {
+        setResult(await scoreAttempt(recorded, target))
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Terjadi kesalahan.')
     } finally {
@@ -146,6 +154,11 @@ export function TranscribePage() {
               <Furigana text={material.ruby} show={showFurigana} />
             </p>
             <p className="muted">{material.meaning_id}</p>
+            {materialBest && (
+              <p className="muted">
+                Skor terbaikmu: <strong>{Math.round(materialBest.best_total)}</strong> ({materialBest.attempts}× latihan)
+              </p>
+            )}
             <SampleAudio key={material.id} material={material} />
             <div className="nav-row">
               <button type="button" className="link-btn" onClick={() => goTo(index - 1)} disabled={loading}>
@@ -176,6 +189,16 @@ export function TranscribePage() {
       {error && (
         <p className="error" role="alert">
           {error}
+        </p>
+      )}
+
+      {result && 'attempt_id' in result && (
+        <p className={result.new_best ? 'best-banner' : 'muted'} aria-live="polite">
+          {result.new_best
+            ? result.prev_best === null
+              ? 'Tersimpan. Ini skor pertamamu untuk materi ini.'
+              : `Rekor baru! Sebelumnya ${Math.round(result.prev_best)}.`
+            : `Tersimpan. Skor terbaikmu tetap ${Math.round(result.prev_best ?? 0)}.`}
         </p>
       )}
 
