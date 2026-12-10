@@ -202,7 +202,7 @@ cd frontend && npm run dev                 # Vite di :5173
 - "Hari ini" dihitung di Go dari `users.timezone` (fallback Asia/Jakarta, `cmd/api` import `_ "time/tzdata"`).
 - User uji `p6test*@example.com` masih ada di DB lokal (hapus manual).
 
-### Fase 7 (2026-12-10, diuji via curl; UI belum dicoba di browser)
+### Fase 7 (2026-12-10, diuji via curl + UI browser)
 - Migrasi `000005`: `daily_drills` (PK date+jlpt_level, `material_ids BIGINT[]`, index GIN), `drill_completions` (PK user+date+level, `coins`).
 - Drill = 5 kalimat (`kind=sentence`) per level per tanggal (zona user). Dibuat *lazy* saat pertama diminta (`CreateDailyDrill`: urutan `md5(id || tanggal)`, `ON CONFLICT DO NOTHING`), lalu dibekukan → sama untuk semua user. Level tanpa kalimat → 404.
 - `internal/drill`: `rules.go` (Size=5, PassScore=70, Coins=10, `Progress`, `RewardFor`) + test; `drill.go` (`Ensure`, `Today`, `CheckCompletion`).
