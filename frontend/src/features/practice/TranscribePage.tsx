@@ -8,6 +8,7 @@ import { extensionFor } from '../../api/speech'
 import { Furigana } from '../../components/Furigana'
 import { Recorder } from '../../components/Recorder'
 import { ScoreCard } from '../../components/ScoreCard'
+import { RewardSummary } from '../progress/RewardSummary'
 import { useLocalStorage } from '../../hooks/useLocalStorage'
 import { useAuth } from '../auth/AuthContext'
 import { SampleAudio } from './SampleAudio'
@@ -75,7 +76,7 @@ export function TranscribePage() {
       if (user) {
         setResult(await createAttempt(recorded, target))
         // Attempt baru tersimpan: tandai cache riwayat/statistik basi supaya di-fetch ulang.
-        for (const key of ['attempts', 'best', 'stats']) void queryClient.invalidateQueries({ queryKey: [key] })
+        for (const key of ['attempts', 'best', 'stats', 'progress']) void queryClient.invalidateQueries({ queryKey: [key] })
       } else {
         setResult(await scoreAttempt(recorded, target))
       }
@@ -201,6 +202,8 @@ export function TranscribePage() {
             : `Tersimpan. Skor terbaikmu tetap ${Math.round(result.prev_best ?? 0)}.`}
         </p>
       )}
+
+      {result && 'reward' in result && <RewardSummary reward={result.reward} />}
 
       {result && <ScoreCard result={result} />}
 

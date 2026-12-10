@@ -1,4 +1,5 @@
 import { apiFetch } from './client'
+import type { Reward } from './progress'
 import { extensionFor } from './speech'
 
 export type MoraStatus = 'ok' | 'wrong' | 'missing'
@@ -29,6 +30,7 @@ export type AttemptResult = ScoreResult & {
   /** skor terbaik materi ini sebelum attempt ini; null = attempt pertama / kalimat bebas */
   prev_best: number | null
   new_best: boolean
+  reward: Reward
 }
 
 /** Target = materi dari DB (teks diambil server) atau kalimat bebas. */

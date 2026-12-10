@@ -5,6 +5,11 @@ import (
 	"log"
 	"os/exec"
 	"time"
+	// Blank import (_): package di-load hanya untuk efek sampingnya. tzdata
+	// meng-embed database zona waktu (~450 KB) ke binary, jadi
+	// time.LoadLocation("Asia/Jakarta") jalan walau OS/container tidak
+	// punya zoneinfo (misal image Docker minimal).
+	_ "time/tzdata"
 
 	"github.com/rizeenf/japan-speaking-practice/backend/internal/auth"
 	"github.com/rizeenf/japan-speaking-practice/backend/internal/config"

@@ -38,12 +38,12 @@ Fase,Task,Status,Belajar Go,Catatan
 5 · Latihan + riwayat,Halaman latihan: dengar contoh → rekam → skor,Belum,,
 5 · Latihan + riwayat,Halaman riwayat + skor terbaik per materi,Belum,,
 5 · Latihan + riwayat,Endpoint statistik ringkas (rata-rata skor 7 hari),Belum,SQL agregasi,
-"6 · XP, level, coin, streak",Rumus XP dari skor + anti-farming (hanya attempt terbaik per materi per hari),Belum,Service layer,
-"6 · XP, level, coin, streak",Level dari total XP + progress bar,Belum,,
-"6 · XP, level, coin, streak",Streak harian berbasis timezone user (tabel daily_activity),Belum,"Package time, time.LoadLocation",Default Asia/Jakarta
-"6 · XP, level, coin, streak",Coin dari daily drill + milestone streak,Belum,,
-"6 · XP, level, coin, streak",Tambal streak bolong pakai coin (maks 48 jam),Belum,,
-"6 · XP, level, coin, streak","Badge dasar (streak 7 hari, skor 90+ pertama, 100 attempt)",Belum,,
+"6 · XP, level, coin, streak",Rumus XP dari skor + anti-farming (hanya attempt terbaik per materi per hari),Selesai,Service layer,
+"6 · XP, level, coin, streak",Level dari total XP + progress bar,Selesai,,
+"6 · XP, level, coin, streak",Streak harian berbasis timezone user (tabel daily_activity),Selesai,"Package time, time.LoadLocation",Default Asia/Jakarta
+"6 · XP, level, coin, streak",Coin dari daily drill + milestone streak,Proses,,"Milestone streak selesai; coin daily drill di fase 7"
+"6 · XP, level, coin, streak",Tambal streak bolong pakai coin (maks 48 jam),Selesai,,
+"6 · XP, level, coin, streak","Badge dasar (streak 7 hari, skor 90+ pertama, 100 attempt)",Selesai,,
 7 · Daily drill,Generator daily drill per level (sama untuk semua user di tanggal itu),Belum,Seed random deterministik,
 7 · Daily drill,Halaman daily drill + target harian,Belum,,
 7 · Daily drill,Reward coin saat drill selesai,Belum,,

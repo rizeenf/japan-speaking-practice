@@ -167,7 +167,7 @@ cd frontend && npm run dev                 # Vite di :5173
 - Kalau ada error, mulai dari pesan error + file terkait, jangan baca seluruh project.
 
 ## Status
-- Fase sekarang: **5** (fase 0–4 selesai; engine = reazon + filter)
+- Fase sekarang: **7** (fase 0–6 selesai; engine = reazon + filter)
 - Tools: Go 1.23.3 (auto toolchain ke 1.26), Node 22, ffmpeg 9.1, Docker Desktop, sqlc 1.31, migrate 4.20
 
 ### Hasil fase 2.5 (ringkas, detail di git `3953e13`)
@@ -190,10 +190,17 @@ cd frontend && npm run dev                 # Vite di :5173
 - Diuji via curl: list/filter/404/level invalid, audio 200 `audio/wav`, path traversal 404, skor `material_id=1` + rekaman 01 = 100. UI belum dicoba di browser.
 - Catatan: target skor tetap teks polos lewat kagome (bukan bacaan furigana); kalau kagome salah baca kanji materi, pertimbangkan pakai bacaan furigana sebagai target.
 
-### Fase 5 (2026-12-09, backend diuji via curl, UI belum di browser)
-- Migrasi `000003`: `attempts.morae` JSONB (sqlc override → `json.RawMessage`) + index `(user_id, material_id)`.
-- `POST /api/practice/score` = skor saja (tamu, tidak menyimpan; `optionalAuth` dihapus). `POST /api/practice/attempts` (login) = skor + simpan dalam transaksi (`saveAttempt`: lock `user_stats` FOR UPDATE → skor terbaik lama → insert → `last_active_date`). Respons + `attempt_id`, `prev_best`, `new_best`. Transkripsi dilakukan sebelum transaksi dibuka.
-- `GET /api/practice/best` (skor terbaik per materi), `GET /api/practice/stats` (7 hari, zona waktu user, rata-rata ditimbang jumlah attempt).
-- Frontend: latihan memakai `createAttempt` kalau login, tampil skor terbaik materi + "rekor baru"; riwayat: kartu statistik, tab Terbaru (dengan mora) / Skor terbaik.
-- `go test ./...` dan `tsc -b` lolos. Diuji via curl: migrasi 000003 jalan, attempt 1/2/3 → `new_best` true/false/false dengan `prev_best` benar, tanpa login 401, `/score` tamu tidak menyimpan, `/best` dan `/stats` sesuai, morae tersimpan. Agregat di SQL dibulatkan 1 desimal (kolom REAL → 26.200000762); `MaterialBest` sengaja TIDAK dibulatkan karena dibandingkan dengan `a.Total`.
-- Fase berikutnya: **6** (lihat roadmap CSV).
+### Fase 5 (ringkas, detail di git `04940f4`)
+- `POST /api/practice/score` = tamu, tidak menyimpan. `POST /api/practice/attempts` (login) = skor + simpan dalam transaksi `saveAttempt` (lock `user_stats` FOR UPDATE). `/practice/best`, `/practice/stats`. Agregat SQL dibulatkan 1 desimal; `MaterialBest` sengaja TIDAK dibulatkan (dibandingkan dengan `a.Total`).
+
+### Fase 6 (2026-12-10, diuji via curl + UI browser)
+- Migrasi `000004`: `daily_activity` (PK user+date, `repaired`), `badges` (katalog: first_90, streak_7, attempts_100), `user_badges`; backfill `daily_activity` dari attempt lama. `TouchLastActive` dihapus.
+- `internal/progress`: `rules.go` fungsi murni + test (ScoreXP, AttemptXP, LevelFor, Streak, RepairableDay, MilestoneCoins, Today/DayBounds). `progress.go`: `AttemptXPToday`, `ApplyAttempt`, `RepairStreak`, `GetSummary` — menerima `*db.Queries` yang terikat transaksi.
+- Anti-farming: XP attempt = `max(0, ScoreXP(total) − XP materi itu hari ini)` → total XP per materi per hari = XP skor terbaik. Kalimat bebas = 0 XP.
+- Level: naik dari L butuh `100 × L` XP. Streak dihitung ulang dari `daily_activity` (aktif = attempts > 0 atau repaired); `current_streak` di `user_stats` bisa basi, `GET /api/progress` selalu menghitung ulang.
+- Coin milestone streak 3/7/14/30/60/100 hari = 10/25/50/100/200/400, sekali seumur akun (berdasarkan `longest_streak`). Tambal = 20 coin, hanya lubang tepat 1 hari (kemarin, atau 2 hari lalu kalau kemarin aktif). Coin daily drill → fase 7.
+- "Hari ini" dihitung di Go (`time.LoadLocation(user.timezone)`, fallback Asia/Jakarta); `cmd/api` import `_ "time/tzdata"`.
+- API: respons attempt + `reward`; `GET /api/progress`; `POST /api/progress/repair-streak` (409 tidak ada lubang, 402 coin kurang).
+- Frontend: halaman `/progress` (bar level, streak, coin, tombol tambal, badge), chip `Lv · 🔥 · 🪙` di navbar, `RewardSummary` setelah attempt.
+- Diuji via curl (API build baru di :8090): XP 15 → attempt ulang 0 → skor lebih rendah 0 → materi lain 14; badge first_90; data palsu 6 hari + lubang kemarin → tambal: streak 8, +35 coin milestone, −20, badge streak_7; tambal ulang 409; coin kurang 402. User uji `p6test*@example.com` masih ada di DB lokal (hapus manual).
+- Fase berikutnya: **7** (daily drill).

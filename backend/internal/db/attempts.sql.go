@@ -216,16 +216,25 @@ func (q *Queries) ListAttemptsByUser(ctx context.Context, arg ListAttemptsByUser
 }
 
 const lockUserStats = `-- name: LockUserStats :one
-SELECT user_id FROM user_stats WHERE user_id = $1 FOR UPDATE
+SELECT user_id, xp, level, coins, current_streak, longest_streak, last_active_date FROM user_stats WHERE user_id = $1 FOR UPDATE
 `
 
 // Kunci baris user_stats sampai transaksi selesai. Dua attempt paralel
-// dari user yang sama jadi antre, sehingga cek "rekor baru" tidak balapan.
-func (q *Queries) LockUserStats(ctx context.Context, userID int64) (int64, error) {
+// dari user yang sama jadi antre, sehingga cek "rekor baru", XP, coin,
+// dan streak tidak balapan.
+func (q *Queries) LockUserStats(ctx context.Context, userID int64) (UserStat, error) {
 	row := q.db.QueryRow(ctx, lockUserStats, userID)
-	var user_id int64
-	err := row.Scan(&user_id)
-	return user_id, err
+	var i UserStat
+	err := row.Scan(
+		&i.UserID,
+		&i.Xp,
+		&i.Level,
+		&i.Coins,
+		&i.CurrentStreak,
+		&i.LongestStreak,
+		&i.LastActiveDate,
+	)
+	return i, err
 }
 
 const materialBest = `-- name: MaterialBest :one
@@ -249,17 +258,4 @@ func (q *Queries) MaterialBest(ctx context.Context, arg MaterialBestParams) (Mat
 	var i MaterialBestRow
 	err := row.Scan(&i.Attempts, &i.BestTotal)
 	return i, err
-}
-
-const touchLastActive = `-- name: TouchLastActive :exec
-UPDATE user_stats s
-SET last_active_date = (now() AT TIME ZONE u.timezone)::date
-FROM users u
-WHERE u.id = s.user_id AND s.user_id = $1
-`
-
-// Tanggal aktif dihitung di zona waktu user (dipakai streak di fase game).
-func (q *Queries) TouchLastActive(ctx context.Context, userID int64) error {
-	_, err := q.db.Exec(ctx, touchLastActive, userID)
-	return err
 }

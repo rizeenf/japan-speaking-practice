@@ -1,16 +1,29 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { BrowserRouter, NavLink, Route, Routes } from 'react-router'
 
+import { getProgress } from './api/progress'
 import { useAuth } from './features/auth/AuthContext'
 import { AuthPage } from './features/auth/AuthPage'
 import { AuthProvider } from './features/auth/AuthProvider'
 import { RequireAuth } from './features/auth/RequireAuth'
 import { HistoryPage } from './features/history/HistoryPage'
+import { ProgressPage } from './features/progress/ProgressPage'
 import { TranscribePage } from './features/practice/TranscribePage'
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
 })
+
+/** Ringkas di navbar: level, streak, coin. Hanya dirender saat login. */
+function ProgressChip() {
+  const { data } = useQuery({ queryKey: ['progress'], queryFn: getProgress })
+  if (!data) return null
+  return (
+    <span className="nav-progress muted" aria-label={`Level ${data.level.level}, streak ${data.streak} hari, ${data.coins} coin`}>
+      Lv {data.level.level} · 🔥 {data.streak} · 🪙 {data.coins}
+    </span>
+  )
+}
 
 function NavBar() {
   const { user, loading, logout } = useAuth()
@@ -18,10 +31,12 @@ function NavBar() {
     <nav className="nav">
       <NavLink to="/" end>Latihan</NavLink>
       {user && <NavLink to="/history">Riwayat</NavLink>}
+      {user && <NavLink to="/progress">Progres</NavLink>}
       <span className="nav-spacer" />
       {!loading &&
         (user ? (
           <>
+            <ProgressChip />
             <span className="muted">{user.display_name}</span>
             <button type="button" className="link-btn" onClick={() => void logout()}>Keluar</button>
           </>
@@ -42,6 +57,14 @@ export default function App() {
             <Route path="/" element={<TranscribePage />} />
             <Route path="/login" element={<AuthPage mode="login" />} />
             <Route path="/register" element={<AuthPage mode="register" />} />
+            <Route
+              path="/progress"
+              element={
+                <RequireAuth>
+                  <ProgressPage />
+                </RequireAuth>
+              }
+            />
             <Route
               path="/history"
               element={

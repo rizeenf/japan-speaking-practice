@@ -61,6 +61,11 @@ func NewRouter(d Deps) *gin.Engine {
 		practice.GET("/best", sh.bestPerMaterial)
 		practice.GET("/stats", sh.stats)
 
+		ph := &progressHandler{pool: d.Pool, q: q}
+		prog := api.Group("/progress", requireAuth(d.Tokens))
+		prog.GET("", ph.get)
+		prog.POST("/repair-streak", ph.repairStreak)
+
 		mh := &materialHandler{q: q}
 		api.GET("/materials", mh.list)
 		api.GET("/materials/:id", mh.get)

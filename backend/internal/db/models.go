@@ -27,6 +27,21 @@ type Attempt struct {
 	Morae          json.RawMessage    `json:"morae"`
 }
 
+type Badge struct {
+	Code        string `json:"code"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Sort        int32  `json:"sort"`
+}
+
+type DailyActivity struct {
+	UserID   int64       `json:"user_id"`
+	Date     pgtype.Date `json:"date"`
+	Attempts int32       `json:"attempts"`
+	Xp       int32       `json:"xp"`
+	Repaired bool        `json:"repaired"`
+}
+
 type Material struct {
 	ID        int64              `json:"id"`
 	JlptLevel int16              `json:"jlpt_level"`
@@ -56,6 +71,12 @@ type User struct {
 	DisplayName  string             `json:"display_name"`
 	Timezone     string             `json:"timezone"`
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+}
+
+type UserBadge struct {
+	UserID    int64              `json:"user_id"`
+	BadgeCode string             `json:"badge_code"`
+	EarnedAt  pgtype.Timestamptz `json:"earned_at"`
 }
 
 type UserStat struct {

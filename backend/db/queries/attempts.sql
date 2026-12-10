@@ -12,21 +12,15 @@ ORDER BY created_at DESC
 LIMIT $2;
 
 -- Kunci baris user_stats sampai transaksi selesai. Dua attempt paralel
--- dari user yang sama jadi antre, sehingga cek "rekor baru" tidak balapan.
+-- dari user yang sama jadi antre, sehingga cek "rekor baru", XP, coin,
+-- dan streak tidak balapan.
 -- name: LockUserStats :one
-SELECT user_id FROM user_stats WHERE user_id = $1 FOR UPDATE;
+SELECT * FROM user_stats WHERE user_id = $1 FOR UPDATE;
 
 -- name: MaterialBest :one
 SELECT count(*)::int AS attempts, coalesce(max(total), 0)::float8 AS best_total
 FROM attempts
 WHERE user_id = $1 AND material_id = $2;
-
--- Tanggal aktif dihitung di zona waktu user (dipakai streak di fase game).
--- name: TouchLastActive :exec
-UPDATE user_stats s
-SET last_active_date = (now() AT TIME ZONE u.timezone)::date
-FROM users u
-WHERE u.id = s.user_id AND s.user_id = $1;
 
 -- name: BestPerMaterial :many
 SELECT m.id AS material_id, m.jlpt_level, m.kind, m.text, m.ruby,

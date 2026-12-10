@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
@@ -16,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/rizeenf/japan-speaking-practice/backend/internal/db"
+	"github.com/rizeenf/japan-speaking-practice/backend/internal/progress"
 	"github.com/rizeenf/japan-speaking-practice/backend/internal/scoring"
 )
 
@@ -56,6 +58,8 @@ type attemptResponse struct {
 	// attempt pertama atau kalimat bebas. Pointer supaya bisa null di JSON.
 	PrevBest *float64 `json:"prev_best"`
 	NewBest  bool     `json:"new_best"`
+	// Reward = XP, level, coin, streak, dan badge baru dari attempt ini.
+	Reward progress.Reward `json:"reward"`
 }
 
 // createAttempt: POST /api/practice/attempts (wajib login).
@@ -77,7 +81,7 @@ func (h *speechHandler) createAttempt(c *gin.Context) {
 		internalError(c, err)
 		return
 	}
-	a, prev, err := h.saveAttempt(c.Request.Context(), db.CreateAttemptParams{
+	saved, err := h.saveAttempt(c.Request.Context(), db.CreateAttemptParams{
 		UserID:         c.GetInt64(ctxUserID),
 		MaterialID:     materialID, // NULL untuk kalimat bebas
 		Target:         target,
@@ -89,14 +93,15 @@ func (h *speechHandler) createAttempt(c *gin.Context) {
 		Total:          float32(resp.Total),
 		SttEngine:      h.engine,
 		Morae:          morae,
-		// XpEarned menyusul (fase game).
+		// XpEarned dihitung di dalam transaksi (anti-farming).
 	})
 	if err != nil {
 		internalError(c, err)
 		return
 	}
 
-	out := attemptResponse{scoreResponse: resp, AttemptID: a.ID}
+	a, prev := saved.attempt, saved.prev
+	out := attemptResponse{scoreResponse: resp, AttemptID: a.ID, Reward: saved.reward}
 	if materialID.Valid {
 		if prev.Attempts > 0 {
 			out.PrevBest = &prev.BestTotal
@@ -108,45 +113,66 @@ func (h *speechHandler) createAttempt(c *gin.Context) {
 	c.JSON(http.StatusCreated, out)
 }
 
+// savedAttempt = hasil saveAttempt.
+type savedAttempt struct {
+	attempt db.Attempt
+	prev    db.MaterialBestRow // skor terbaik materi sebelum attempt ini
+	reward  progress.Reward
+}
+
 // saveAttempt menyimpan attempt dalam satu transaksi:
 //  1. kunci baris user_stats (attempt paralel dari user yang sama antre),
 //  2. baca skor terbaik sebelumnya untuk materi ini,
-//  3. insert attempt,
-//  4. update last_active_date.
+//  3. hitung XP (anti-farming: XP materi ini yang sudah didapat hari ini),
+//  4. insert attempt,
+//  5. update daily_activity, XP, level, streak, coin, badge.
 //
 // Kalau satu langkah gagal, semuanya dibatalkan (rollback).
-func (h *speechHandler) saveAttempt(ctx context.Context, p db.CreateAttemptParams) (db.Attempt, db.MaterialBestRow, error) {
-	var prev db.MaterialBestRow
+func (h *speechHandler) saveAttempt(ctx context.Context, p db.CreateAttemptParams) (savedAttempt, error) {
+	var out savedAttempt
 
 	tx, err := h.pool.Begin(ctx)
 	if err != nil {
-		return db.Attempt{}, prev, fmt.Errorf("begin: %w", err)
+		return out, fmt.Errorf("begin: %w", err)
 	}
 	// Setelah Commit sukses, Rollback tidak berbuat apa-apa. Jadi defer ini
 	// aman dan menjamin rollback di semua jalur return error di bawah.
 	defer tx.Rollback(ctx)
 	qtx := h.q.WithTx(tx) // query yang sama, tapi lewat transaksi
 
-	if _, err := qtx.LockUserStats(ctx, p.UserID); err != nil {
-		return db.Attempt{}, prev, fmt.Errorf("lock user_stats: %w", err)
+	stats, err := qtx.LockUserStats(ctx, p.UserID)
+	if err != nil {
+		return out, fmt.Errorf("lock user_stats: %w", err)
 	}
+	user, err := qtx.GetUserByID(ctx, p.UserID)
+	if err != nil {
+		return out, fmt.Errorf("get user: %w", err)
+	}
+	loc := progress.Location(user.Timezone)
+	today := progress.Today(time.Now(), loc)
+
 	if p.MaterialID.Valid {
-		prev, err = qtx.MaterialBest(ctx, db.MaterialBestParams{UserID: p.UserID, MaterialID: p.MaterialID})
+		out.prev, err = qtx.MaterialBest(ctx, db.MaterialBestParams{UserID: p.UserID, MaterialID: p.MaterialID})
 		if err != nil {
-			return db.Attempt{}, prev, fmt.Errorf("material best: %w", err)
+			return out, fmt.Errorf("material best: %w", err)
 		}
 	}
-	a, err := qtx.CreateAttempt(ctx, p)
+	xp, err := progress.AttemptXPToday(ctx, qtx, p.UserID, p.MaterialID, float64(p.Total), today, loc)
 	if err != nil {
-		return db.Attempt{}, prev, fmt.Errorf("create attempt: %w", err)
+		return out, err
 	}
-	if err := qtx.TouchLastActive(ctx, p.UserID); err != nil {
-		return db.Attempt{}, prev, fmt.Errorf("touch last active: %w", err)
+	p.XpEarned = int32(xp)
+
+	if out.attempt, err = qtx.CreateAttempt(ctx, p); err != nil {
+		return out, fmt.Errorf("create attempt: %w", err)
+	}
+	if out.reward, err = progress.ApplyAttempt(ctx, qtx, stats, today, xp, float64(p.Total)); err != nil {
+		return out, err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return db.Attempt{}, prev, fmt.Errorf("commit: %w", err)
+		return out, fmt.Errorf("commit: %w", err)
 	}
-	return a, prev, nil
+	return out, nil
 }
 
 // evaluate menjalankan transkripsi + penilaian. Kalau gagal, response
