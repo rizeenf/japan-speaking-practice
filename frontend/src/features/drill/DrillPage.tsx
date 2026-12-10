@@ -8,11 +8,10 @@ import { Recorder } from '../../components/Recorder'
 import { ScoreCard } from '../../components/ScoreCard'
 import { useLocalStorage } from '../../hooks/useLocalStorage'
 import { ScoreBadge } from '../history/HistoryPage'
+import { LEVELS } from '../practice/options'
 import { SampleAudio } from '../practice/SampleAudio'
 import { VOICEVOX_CREDIT } from '../practice/voicevox'
 import { RewardSummary } from '../progress/RewardSummary'
-
-const LEVELS = [5, 4, 3, 2, 1]
 
 function rewardText(d: Drill): string {
   if (d.completed) return d.coins_earned > 0 ? `Drill selesai! +${d.coins_earned} coin 🪙` : 'Drill selesai!'

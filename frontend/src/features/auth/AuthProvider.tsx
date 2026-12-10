@@ -32,6 +32,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async register(email: string, password: string, displayName: string) {
       setUser(await authApi.register(email, password, displayName))
     },
+    setJlptLevel(level: number) {
+      setUser((u) => (u ? { ...u, jlpt_level: level } : u))
+    },
     async logout() {
       await authApi.logout()
       setUser(null)

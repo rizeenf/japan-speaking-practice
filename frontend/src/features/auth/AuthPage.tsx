@@ -24,9 +24,13 @@ export function AuthPage({ mode }: { mode: Mode }) {
     setError(null)
     setSubmitting(true)
     try {
-      if (mode === 'login') await auth.login(email, password)
-      else await auth.register(email, password, displayName)
-      navigate(from, { replace: true })
+      if (mode === 'login') {
+        await auth.login(email, password)
+        navigate(from, { replace: true })
+      } else {
+        await auth.register(email, password, displayName)
+        navigate('/placement', { replace: true })
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Terjadi kesalahan.')
     } finally {

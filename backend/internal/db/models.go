@@ -70,6 +70,23 @@ type Material struct {
 	Ruby      string             `json:"ruby"`
 }
 
+type PlacementAnswer struct {
+	TestID     int64              `json:"test_id"`
+	MaterialID int64              `json:"material_id"`
+	Total      float32            `json:"total"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+}
+
+type PlacementTest struct {
+	ID          int64              `json:"id"`
+	UserID      int64              `json:"user_id"`
+	MaterialIds []int64            `json:"material_ids"`
+	ResultLevel pgtype.Int2        `json:"result_level"`
+	LevelAvgs   json.RawMessage    `json:"level_avgs"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	FinishedAt  pgtype.Timestamptz `json:"finished_at"`
+}
+
 type RefreshToken struct {
 	ID        int64              `json:"id"`
 	UserID    int64              `json:"user_id"`
@@ -86,6 +103,7 @@ type User struct {
 	DisplayName  string             `json:"display_name"`
 	Timezone     string             `json:"timezone"`
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	JlptLevel    pgtype.Int2        `json:"jlpt_level"`
 }
 
 type UserBadge struct {

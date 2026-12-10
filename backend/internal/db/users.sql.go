@@ -12,7 +12,7 @@ import (
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (email, password_hash, display_name)
 VALUES ($1, $2, $3)
-RETURNING id, email, password_hash, display_name, timezone, created_at
+RETURNING id, email, password_hash, display_name, timezone, created_at, jlpt_level
 `
 
 type CreateUserParams struct {
@@ -31,6 +31,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.DisplayName,
 		&i.Timezone,
 		&i.CreatedAt,
+		&i.JlptLevel,
 	)
 	return i, err
 }
@@ -45,7 +46,7 @@ func (q *Queries) CreateUserStats(ctx context.Context, userID int64) error {
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, password_hash, display_name, timezone, created_at FROM users WHERE lower(email) = lower($1::text)
+SELECT id, email, password_hash, display_name, timezone, created_at, jlpt_level FROM users WHERE lower(email) = lower($1::text)
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -58,12 +59,13 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.DisplayName,
 		&i.Timezone,
 		&i.CreatedAt,
+		&i.JlptLevel,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, email, password_hash, display_name, timezone, created_at FROM users WHERE id = $1
+SELECT id, email, password_hash, display_name, timezone, created_at, jlpt_level FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUserByID(ctx context.Context, id int64) (User, error) {
@@ -76,6 +78,7 @@ func (q *Queries) GetUserByID(ctx context.Context, id int64) (User, error) {
 		&i.DisplayName,
 		&i.Timezone,
 		&i.CreatedAt,
+		&i.JlptLevel,
 	)
 	return i, err
 }

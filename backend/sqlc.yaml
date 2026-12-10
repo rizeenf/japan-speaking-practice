@@ -14,3 +14,5 @@ sql:
           # (default []byte akan jadi string base64).
           - column: attempts.morae
             go_type: encoding/json.RawMessage
+          - column: placement_tests.level_avgs
+            go_type: encoding/json.RawMessage

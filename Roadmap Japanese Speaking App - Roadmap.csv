@@ -1,4 +1,4 @@
-﻿Progress,31%,,,
+Progress,31%,,,
 ,,,,
 Fase,Task,Status,Belajar Go,Catatan
 0 · Persiapan,"Selesaikan A Tour of Go (basics, methods & interfaces, concurrency sekilas)",Belum,"Sintaks, struct, slice, map, error","Tanpa Claude, hemat token"
@@ -50,9 +50,9 @@ Fase,Task,Status,Belajar Go,Catatan
 8 · Shadowing,Mode shadowing: putar audio VOICEVOX → rekam → skor,Selesai,,"Mode dengar→ulangi + bersamaan (headphone). Filter dapat adelay 0,25 dtk"
 8 · Shadowing,Putar rekaman sendiri vs audio asli berdampingan,Selesai,Serve file statis,Rekaman tetap di browser (blob URL)
 8 · Shadowing,Opsi kecepatan audio (0.75x / 1x),Selesai,,playbackRate (nada tetap)
-9 · Placement test,Set soal bertingkat N5 → N1,Belum,,
-9 · Placement test,Logika level awal (level tertinggi dengan rata-rata ≥ 70),Belum,,
-9 · Placement test,Onboarding: user baru → placement test → level awal,Belum,,
+9 · Placement test,Set soal bertingkat N5 → N1,Selesai,,2 kalimat acak per level; soal dibekukan per tes
+9 · Placement test,Logika level awal (level tertinggi dengan rata-rata ≥ 70),Selesai,,Berurutan dari N5; dinilai di server; soal kosong = 0; tanpa XP
+9 · Placement test,Onboarding: user baru → placement test → level awal,Selesai,,Wajib sebelum menu lain; level jadi default Latihan/Shadowing/Drill
 10 · Rapikan & deploy,Dockerfile backend + build frontend,Belum,"Build binary, multi-stage Docker",
 10 · Rapikan & deploy,"Pilih hosting (VPS kecil, RAM ≥ 2 GB untuk Whisper)",Belum,,"Satu-satunya biaya, bisa ditunda: jalan lokal dulu"
 10 · Rapikan & deploy,Kredit VOICEVOX di halaman About,Belum,,

@@ -40,7 +40,7 @@ Web app latihan berbicara bahasa Jepang: user membaca/menirukan kalimat, sistem 
 │   │   ├── http/                # router, handler, middleware (CORS manual ke FRONTEND_URL)
 │   │   ├── speech/              # ffmpeg, Transcriber + implementasinya, client voicevox
 │   │   ├── scoring/             # Normalize, SplitMora, Align, Score, Reader (kagome)
-│   │   ├── auth/ material/ progress/ drill/   # fase 3+ (placement/ menyusul)
+│   │   ├── auth/ material/ progress/ drill/ placement/   # fase 3+
 │   │   └── db/                  # hasil generate sqlc (jangan diedit manual)
 │   ├── testdata/eval/           # rekaman uji (di-gitignore)
 │   ├── db/migrations/  db/queries/  db/seed/  sqlc.yaml
@@ -173,7 +173,7 @@ cd frontend && npm run dev                 # Vite di :5173
 - Kalau ada error, mulai dari pesan error + file terkait, jangan baca seluruh project.
 
 ## Status
-- Fase sekarang: **9** (fase 0–8 selesai; engine = reazon + filter)
+- Fase sekarang: **10** (fase 0–9 selesai; engine = reazon + filter)
 - Tools: Go 1.23.3 (auto toolchain ke 1.26), Node 22, ffmpeg 9.1, Docker Desktop, sqlc 1.31, migrate 4.20
 
 ### Hasil fase 2.5 (ringkas, detail di git `3953e13`)
@@ -227,5 +227,13 @@ cd frontend && npm run dev                 # Vite di :5173
 - Refactor: `useScoring` (submit + invalidasi cache) dan `AttemptFeedback` (banner simpan/rekor/drill + reward + ScoreCard) dipakai TranscribePage & ShadowingPage. `useRecorder.start()` sekarang resolve boolean dan tidak menyalakan mic kalau komponen sudah dilepas saat izin diminta.
 - `cleanFilter` + `adelay=250:all=1` (lihat *Jebakan*). `cmd/evalstt` reazon: identik dengan sebelumnya (filter 9/10, rata 91,7).
 - Diuji: `tsc -b`, `oxlint`, `go vet`, `go test`, skor via API port uji. **UI shadowing belum dicoba di browser** (alur mic/headphone perlu dicoba manual).
-- DrillPage masih punya `LEVELS` sendiri (bisa diganti `practice/options`).
-- Fase berikutnya: **9** (placement test).
+
+### Fase 9 (2026-12-11): placement test
+- Migrasi `000006`: `users.jlpt_level` (NULL = belum placement), `placement_tests` (soal dibekukan di `material_ids`, `result_level`, `level_avgs` JSONB, `finished_at`), `placement_answers` (PK test+materi, jawab ulang = timpa).
+- `internal/placement`: `rules.go` (PerLevel=2, PassScore=70, `Averages`, `ResultLevel`) + test; `placement.go` (`Start`, `Get`, `CheckAnswerable`, `Load`, `Finish` dalam transaksi).
+- Aturan: soal = 2 kalimat acak per level (N5 → N1). Soal yang belum dijawab = 0. Level = level tertinggi yang lulus (rata-rata ≥ 70) **berurutan dari N5**: berhenti di level pertama yang gagal; N5 gagal → N5. Dinilai di server, **tidak memberi XP** dan tidak masuk `attempts`.
+- API (login): `POST /api/placement`, `GET /api/placement/latest` (404 kalau belum pernah), `POST /api/placement/:id/answers` (multipart `audio` + `material_id`; 400 bukan soal tes, 409 sudah selesai), `POST /api/placement/:id/finish` (409 kalau sudah). Tes user lain = 404. `userDTO` punya `jlpt_level`.
+- Frontend `/placement`: tanpa contoh suara, satu soal per layar, saran berhenti kalau satu level selesai dengan rata-rata < 70, "Selesaikan tes" kapan saja (konfirmasi soal kosong). Register → `/placement`. `PlacementGate` di `App.tsx`: user login dengan `jlpt_level` NULL diarahkan ke `/placement` dari halaman mana pun, navbar hanya menampilkan "Tes level ✨" + Keluar. Setelah selesai: menu normal + "Level Nx". Hasil ditulis ke localStorage `practiceLevel`/`shadowLevel`/`drillLevel`. DrillPage sekarang pakai `LEVELS` dari `practice/options`.
+- Diuji via curl (audio VOICEVOX): N5–N3 benar + N2 salah → N3; jawab materi lain 400; finish ulang 409; user lain 404; tanpa token 401. `tsc -b`, `oxlint`, `vite build`, `go vet`, `go test`. UI placement sudah dicoba di browser. User uji `p9test*` sudah dihapus.
+- Di Mac: `sqlc` belum terpasang → `docker run --rm -v "$PWD":/src -w /src sqlc/sqlc:1.31.1 generate`. Node: v22 (nvm). Shell non-interaktif bisa masih memakai v14 → `export PATH=~/.nvm/versions/node/v22.22.1/bin:$PATH`.
+- Fase berikutnya: **10** (rapikan & deploy).

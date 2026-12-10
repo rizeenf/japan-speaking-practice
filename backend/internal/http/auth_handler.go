@@ -37,10 +37,16 @@ type userDTO struct {
 	Email       string `json:"email"`
 	DisplayName string `json:"display_name"`
 	Timezone    string `json:"timezone"`
+	// JLPTLevel = hasil placement test; null = belum ikut (arahkan ke /placement).
+	JLPTLevel *int16 `json:"jlpt_level"`
 }
 
 func toUserDTO(u db.User) userDTO {
-	return userDTO{ID: u.ID, Email: u.Email, DisplayName: u.DisplayName, Timezone: u.Timezone}
+	out := userDTO{ID: u.ID, Email: u.Email, DisplayName: u.DisplayName, Timezone: u.Timezone}
+	if u.JlptLevel.Valid {
+		out.JLPTLevel = &u.JlptLevel.Int16
+	}
+	return out
 }
 
 type authResponse struct {

@@ -23,6 +23,8 @@ export type AuthUser = {
   email: string
   display_name: string
   timezone: string
+  /** level JLPT hasil placement test; null = belum ikut */
+  jlpt_level: number | null
 }
 
 export type AuthResponse = { access_token: string; user: AuthUser }

@@ -262,3 +262,8 @@ rt { font-size: 0.45em; font-weight: 400; color: var(--muted); }
 .compare { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
 .compare figure { margin: 0; display: flex; flex-direction: column; gap: 0.25rem; }
 .compare figcaption { font-size: 0.85rem; }
+
+/* Placement test: daftar soal ringkas + tabel hasil per level */
+.placement-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
+.placement-levels { border-collapse: collapse; margin: 0.5rem 0; }
+.placement-levels th, .placement-levels td { padding: 0.25rem 0.75rem; text-align: left; border-bottom: 1px solid currentColor; border-color: rgb(128 128 128 / 0.3); }
