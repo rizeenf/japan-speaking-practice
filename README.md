@@ -1,6 +1,6 @@
 # Japanese Speaking Practice
 
-Web app latihan berbicara bahasa Jepang. User membaca atau menirukan kalimat, lalu sistem mentranskripsi ucapannya dan memberi skor (akurasi, kelengkapan, kelancaran) sampai ke level mora. Direncanakan juga XP, level, streak, daily drill, mode shadowing, dan placement test N5–N1.
+Web app latihan berbicara bahasa Jepang. User membaca atau menirukan kalimat, lalu sistem mentranskripsi ucapannya dan memberi skor (akurasi, kelengkapan, kelancaran) sampai ke level mora. Dilengkapi XP, level, streak, daily drill, mode shadowing, dan placement test N5–N1.
 
 Semua komponen gratis dan bisa dijalankan lokal, tanpa layanan berbayar.
 
@@ -13,8 +13,10 @@ Sudah jalan:
 - Materi latihan dari database (N5–N1: kalimat, kata, pasangan minimal; 155 materi) dengan furigana dan contoh suara VOICEVOX.
 - XP, level, coin, streak (bisa ditambal), badge, dan daily drill per level.
 - Shadowing: dengar contoh lalu ulangi (atau bicara bersamaan), kecepatan 0.75x / 1x, bandingkan rekamanmu dengan contoh.
+- Placement test (N5 → N1) untuk menentukan level awal; wajib bagi user baru.
+- Image Docker production (frontend + API dalam satu container), lihat *Menjalankan versi production*.
 
-Belum ada: placement test.
+Belum: hosting publik (VPS + HTTPS).
 
 ## Stack
 
@@ -39,6 +41,8 @@ Belum ada: placement test.
   go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
   go install -tags postgres github.com/golang-migrate/migrate/v4/cmd/migrate@latest
   ```
+
+  Tanpa install, sqlc juga bisa dijalankan lewat Docker dari folder `backend`: `docker run --rm -v "$PWD":/src -w /src sqlc/sqlc:1.31.1 generate`.
 
 ## Menjalankan lokal
 
@@ -113,9 +117,19 @@ Belum ada: placement test.
 | POST | `/api/auth/login` | - | `{email, password}` → access token + user, set cookie refresh |
 | POST | `/api/auth/refresh` | cookie | Tukar refresh token dengan access token baru (refresh token dirotasi) |
 | POST | `/api/auth/logout` | cookie | Cabut refresh token |
-| GET  | `/api/me` | wajib | Profil + statistik (XP, level, streak) |
-| POST | `/api/practice/score` | opsional | Multipart `audio` + `material_id` (atau `target` untuk kalimat bebas) → transkrip + skor. Kalau login, attempt disimpan |
+| GET  | `/api/me` | wajib | Profil (termasuk `jlpt_level` hasil placement, `null` = belum) + statistik |
+| POST | `/api/practice/score` | - | Multipart `audio` + `material_id` (atau `target` untuk kalimat bebas) → transkrip + skor. Tidak disimpan (tamu) |
+| POST | `/api/practice/attempts` | wajib | Form sama dengan `/score`; skor disimpan + XP, coin, streak, drill (`reward`, `drill`, `new_best`) |
 | GET  | `/api/practice/attempts` | wajib | 20 attempt terbaru |
+| GET  | `/api/practice/best` | wajib | Skor terbaik + jumlah attempt per materi |
+| GET  | `/api/practice/stats` | wajib | Ringkasan 7 hari terakhir |
+| GET  | `/api/progress` | wajib | XP, level, coin, streak, badge |
+| POST | `/api/progress/repair-streak` | wajib | Tambal streak bolong 1 hari dengan coin |
+| GET  | `/api/drills/today?level=5` | wajib | Daily drill hari ini (5 kalimat, sama untuk semua user di level itu) |
+| POST | `/api/placement` | wajib | Mulai placement test (2 kalimat acak per level, N5 → N1) |
+| GET  | `/api/placement/latest` | wajib | Tes terakhir; 404 kalau belum pernah |
+| POST | `/api/placement/:id/answers` | wajib | Multipart `audio` + `material_id` → skor soal (tanpa XP) |
+| POST | `/api/placement/:id/finish` | wajib | Hitung level (lulus = rata-rata ≥ 70, berurutan dari N5) dan simpan ke user |
 | GET  | `/api/materials?level=5&kind=sentence` | - | Daftar materi (filter opsional). `kind`: `sentence`, `word`, `minimal_pair` |
 | GET  | `/api/materials/:id` | - | Satu materi |
 | GET  | `/audio/:file` | - | Audio contoh VOICEVOX (`audio_url` di respons materi) |
@@ -141,12 +155,11 @@ curl -F "audio=@rekaman.webm" -F "target=<target.txt" http://localhost:8080/api/
   "target_kana": "...",
   "heard_kana": "...",
   "morae": [{ "mora": "...", "status": "ok" }],
-  "extra": 0,
-  "attempt_id": 12
+  "extra": 0
 }
 ```
 
-`status` per mora: `ok`, `wrong` (ada field `heard`), atau `missing`. `attempt_id` hanya muncul kalau user login.
+`status` per mora: `ok`, `wrong` (ada field `heard`), atau `missing`. `POST /api/practice/attempts` mengembalikan field yang sama plus `attempt_id`, `prev_best`, `new_best`, `reward`, dan `drill`.
 
 ## Environment variable (backend)
 
@@ -163,6 +176,7 @@ curl -F "audio=@rekaman.webm" -F "target=<target.txt" http://localhost:8080/api/
 | `VOICEVOX_URL` | `http://localhost:50021` | Dipakai `cmd/seed` |
 | `VOICEVOX_SPEAKER` | `9` | ID gaya suara (波音リツ). Kalau diganti, ubah juga kredit di `frontend/src/features/practice/voicevox.ts` |
 | `AUDIO_DIR` | `storage/audio` | Folder audio materi, relatif ke `backend/` |
+| `STATIC_DIR` | kosong | Folder build frontend yang ikut dilayani API (diisi di image Docker). Kosong = dev, frontend dari Vite |
 
 Backend membaca environment variable dari shell, bukan dari file `.env`. `.env.example` hanya contoh nilai.
 
@@ -236,17 +250,40 @@ Supaya pilihan speaker tidak hilang saat seeder dijalankan lagi nanti, set varia
 
 ### 6. Ubah kredit di frontend
 
-Edit konstanta `VOICEVOX_CREDIT` di `frontend/src/features/practice/voicevox.ts` (dipakai halaman Latihan, Shadowing, dan Drill), misalnya:
+Edit konstanta `VOICEVOX_CREDIT` di `frontend/src/features/practice/voicevox.ts` (dipakai halaman Latihan, Shadowing, Drill, dan Tentang), misalnya:
 
 ```ts
 export const VOICEVOX_CREDIT = 'VOICEVOX:四国めたん'
 ```
 
-Ubah juga bagian **Kredit** di README ini.
+Ubah juga bagian **Kredit** di README ini. Untuk versi Docker, jalankan seeder di container (`docker compose --profile prod run --rm -e VOICEVOX_SPEAKER=2 app seed -force-audio`) lalu build ulang image supaya kredit baru ikut.
 
 ### 7. Cek hasilnya
 
 Browser bisa menyimpan cache file WAV lama karena namanya tetap sama. Setelah generate ulang, lakukan hard reload (`Ctrl+Shift+R`) di halaman latihan, lalu putar contoh suara.
+
+## Menjalankan versi production (Docker)
+
+Frontend dibangun statis dan dilayani oleh API di origin yang sama, jadi cukup satu port.
+
+```bash
+# 1. Isi .env (salin dari .env.example). Minimal: JWT_SECRET
+openssl rand -base64 48          # tempel hasilnya ke JWT_SECRET=
+
+# 2. Build image + nyalakan postgres, reazon, voicevox, app
+docker compose --profile prod up -d --build
+
+# 3. Sekali saja (atau setelah materi berubah): isi materi + audio ke volume
+docker compose --profile prod run --rm app seed
+
+# 4. Buka http://localhost:8000 (ganti lewat APP_PORT)
+```
+
+- Migrasi database jalan otomatis saat `app` start.
+- Audio materi disimpan di volume Docker `audio`, terpisah dari `backend/storage/audio` milik dev.
+- VOICEVOX hanya dibutuhkan saat seeding; setelahnya boleh dimatikan (`docker compose stop voicevox`) untuk menghemat ~550 MB RAM.
+- RAM saat jalan (diukur lokal): app ~160 MB, reazon ~600 MB, postgres ~30 MB. Model reazon tetap diunduh manual ke `./models/`.
+- Untuk VPS: pasang reverse proxy HTTPS (misal Caddy) di depan port app, lalu set `COOKIE_SECURE=true` dan `APP_URL=https://domainmu`. Dengan `COOKIE_SECURE=true`, API menolak start kalau `JWT_SECRET` kosong atau kurang dari 32 karakter.
 
 ## Pengembangan
 
@@ -261,4 +298,4 @@ Migrasi baru ditaruh di `backend/db/migrations/` dengan format `NNNNNN_nama.up.s
 
 ## Kredit
 
-Audio contoh dibuat dengan VOICEVOX (VOICEVOX:波音リツ). Kredit dicantumkan di halaman latihan.
+Audio contoh dibuat dengan VOICEVOX (VOICEVOX:波音リツ). Kredit dicantumkan di halaman latihan dan halaman Tentang (`/about`).

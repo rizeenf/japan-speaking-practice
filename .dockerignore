@@ -1,0 +1,12 @@
+# Konteks build Dockerfile root: cukup frontend/ dan backend/.
+.git
+.env
+models
+services
+**/node_modules
+frontend/dist
+backend/storage
+backend/testdata
+backend/bin
+*.wav
+*.csv

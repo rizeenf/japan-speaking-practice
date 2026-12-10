@@ -54,5 +54,36 @@ services:
     ports:
       - "50021:50021"
 
+  app:
+    # Production lokal: frontend + API dalam satu image (Dockerfile di root).
+    # Tidak ikut `docker compose up -d` biasa; jalankan dengan
+    #   docker compose --profile prod up -d --build
+    # lalu buka http://localhost:${APP_PORT:-8000}
+    build: .
+    profiles: ["prod"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      reazon:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-app}@postgres:5432/${POSTGRES_DB:-japanese_speaking}?sslmode=disable
+      STT_ENGINE: reazon
+      REAZON_URL: http://reazon:8080
+      VOICEVOX_URL: http://voicevox:50021
+      VOICEVOX_SPEAKER: ${VOICEVOX_SPEAKER:-9}
+      # Isi di .env (openssl rand -base64 48). Kosong hanya boleh selama
+      # COOKIE_SECURE=false: API memakai secret acak per proses.
+      JWT_SECRET: ${JWT_SECRET:-}
+      # true kalau sudah di belakang HTTPS (VPS + reverse proxy)
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      FRONTEND_URL: ${APP_URL:-http://localhost:8000}
+    ports:
+      - "${APP_PORT:-8000}:8080"   # 8080 di host dipakai API dev
+    volumes:
+      - audio:/app/storage/audio
+
 volumes:
   pgdata:
+  audio:

@@ -1,4 +1,4 @@
-Progress,31%,,,
+﻿Progress,31%,,,
 ,,,,
 Fase,Task,Status,Belajar Go,Catatan
 0 · Persiapan,"Selesaikan A Tour of Go (basics, methods & interfaces, concurrency sekilas)",Belum,"Sintaks, struct, slice, map, error","Tanpa Claude, hemat token"
@@ -53,9 +53,9 @@ Fase,Task,Status,Belajar Go,Catatan
 9 · Placement test,Set soal bertingkat N5 → N1,Selesai,,2 kalimat acak per level; soal dibekukan per tes
 9 · Placement test,Logika level awal (level tertinggi dengan rata-rata ≥ 70),Selesai,,Berurutan dari N5; dinilai di server; soal kosong = 0; tanpa XP
 9 · Placement test,Onboarding: user baru → placement test → level awal,Selesai,,Wajib sebelum menu lain; level jadi default Latihan/Shadowing/Drill
-10 · Rapikan & deploy,Dockerfile backend + build frontend,Belum,"Build binary, multi-stage Docker",
-10 · Rapikan & deploy,"Pilih hosting (VPS kecil, RAM ≥ 2 GB untuk Whisper)",Belum,,"Satu-satunya biaya, bisa ditunda: jalan lokal dulu"
-10 · Rapikan & deploy,Kredit VOICEVOX di halaman About,Belum,,
+10 · Rapikan & deploy,Dockerfile backend + build frontend,Selesai,"Build binary, multi-stage Docker","Satu image (frontend dilayani API), compose profile prod :8000"
+10 · Rapikan & deploy,"Pilih hosting (VPS kecil, RAM ≥ 2 GB untuk Whisper)",Ditunda,,"Siap deploy; RAM terukur ~0,8 GB (app+reazon+postgres), VOICEVOX hanya saat seed"
+10 · Rapikan & deploy,Kredit VOICEVOX di halaman About,Selesai,,/about
 Backlog,"Minimal pairs drill (つ/す, vokal panjang, っ kecil)",Belum,,
 Backlog,Analisis bunyi lemah + saran latihan otomatis,Belum,,
 Backlog,Ulangan model SRS untuk kalimat skor rendah,Belum,,

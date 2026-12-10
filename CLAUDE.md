@@ -148,6 +148,8 @@ cd backend && go run ./cmd/evalstt -v      # evaluasi ASR (container whisper + r
 cd backend && go test ./...
 cd backend && sqlc generate                # setelah mengubah db/queries atau migrasi
 cd frontend && npm run dev                 # Vite di :5173
+docker compose --profile prod up -d --build    # image production (frontend + API) di :8000
+docker compose --profile prod run --rm app seed  # isi materi + audio ke volume `audio`
 ```
 
 ## Jebakan yang sudah ketemu
@@ -155,7 +157,9 @@ cd frontend && npm run dev                 # Vite di :5173
 - Filter audio: `dynaudnorm` harus **sebelum** `silenceremove`, kalau tidak ね di akhir terpotong. Filter memperburuk audio yang sudah bersih (VOICEVOX: 10/10 tanpa filter, 9/10 dengan filter, 病院 → 両院). `ConvertToWAVRaw` tersedia untuk perbandingan. Putuskan default on/off dari rekaman mic asli.
 - Teks Jepang dari Git Bash ke curl rusak encoding-nya → pakai URL-encoded.
 - Whisper menulis bunyi yang benar dengan bentuk berbeda: を → お (切ってお), angka jadi digit (2冊), kanji vs kana (一杯/いっぱい), いい → 良い. Sudah ditangani di scoring; jangan dihapus walau ganti engine sebelum dites.
-- Dockerfile backend (fase 10) harus memakai image Go ≥ 1.26 karena `go.mod`.
+- `Dockerfile` (root) harus memakai image Go ≥ 1.26 karena `go.mod`.
+- Service `app` di compose ada di profile `prod`. Jangan pakai `${VAR:?}` di compose: interpolasi jalan untuk semua service, jadi `docker compose up -d` dev ikut gagal. Validasi secret ada di `config.Validate()`.
+- `http.ServeFile` (lewat `c.File`) menolak URL berisi `..` dengan 400 sebelum fallback SPA, jadi traversal tidak sampai ke disk (dites di `spa_test.go`).
 - Model ASR diunduh manual ke `./models/` dan tidak di-commit.
 - `services/reazon`: `go vet`/`go build` di Windows gagal ("build constraints exclude all Go files") karena cgo mati. Itu normal; build hanya lewat Docker.
 - Model reazon tidak memberi `Durations` per token → `Token.End = Start`. Jeda dihitung dari selisih waktu mulai token (sudah ditangani `Transcript.Spans()` di `internal/speech/transcriber.go`).
@@ -173,7 +177,7 @@ cd frontend && npm run dev                 # Vite di :5173
 - Kalau ada error, mulai dari pesan error + file terkait, jangan baca seluruh project.
 
 ## Status
-- Fase sekarang: **10** (fase 0–9 selesai; engine = reazon + filter)
+- Fase sekarang: **semua fase roadmap (0–10) selesai** dalam mode "siap deploy"; hosting publik belum (engine = reazon + filter)
 - Tools: Go 1.23.3 (auto toolchain ke 1.26), Node 22, ffmpeg 9.1, Docker Desktop, sqlc 1.31, migrate 4.20
 
 ### Hasil fase 2.5 (ringkas, detail di git `3953e13`)
@@ -236,4 +240,13 @@ cd frontend && npm run dev                 # Vite di :5173
 - Frontend `/placement`: tanpa contoh suara, satu soal per layar, saran berhenti kalau satu level selesai dengan rata-rata < 70, "Selesaikan tes" kapan saja (konfirmasi soal kosong). Register → `/placement`. `PlacementGate` di `App.tsx`: user login dengan `jlpt_level` NULL diarahkan ke `/placement` dari halaman mana pun, navbar hanya menampilkan "Tes level ✨" + Keluar. Setelah selesai: menu normal + "Level Nx". Hasil ditulis ke localStorage `practiceLevel`/`shadowLevel`/`drillLevel`. DrillPage sekarang pakai `LEVELS` dari `practice/options`.
 - Diuji via curl (audio VOICEVOX): N5–N3 benar + N2 salah → N3; jawab materi lain 400; finish ulang 409; user lain 404; tanpa token 401. `tsc -b`, `oxlint`, `vite build`, `go vet`, `go test`. UI placement sudah dicoba di browser. User uji `p9test*` sudah dihapus.
 - Di Mac: `sqlc` belum terpasang → `docker run --rm -v "$PWD":/src -w /src sqlc/sqlc:1.31.1 generate`. Node: v22 (nvm). Shell non-interaktif bisa masih memakai v14 → `export PATH=~/.nvm/versions/node/v22.22.1/bin:$PATH`.
-- Fase berikutnya: **10** (rapikan & deploy).
+
+
+### Fase 10 (2026-12-11): siap deploy (tanpa hosting)
+- `Dockerfile` di root, 3 tahap: `node:22-alpine` build frontend (`VITE_API_URL=""` → request ke origin yang sama) → `golang:1.26-bookworm` build `api` + `seed` (`CGO_ENABLED=0`) → `debian:bookworm-slim` + ffmpeg, user non-root. Image ~800 MB (sebagian besar ffmpeg). `.dockerignore` membuang models/services/node_modules/storage/testdata.
+- API melayani frontend kalau `STATIC_DIR` di-set: `spa()` di `router.go` (file ada → kirim, `/assets/*` cache immutable; path lain → `index.html` no-cache; `/api/*` & `/audio/*` tidak dikenal → 404 JSON; non-GET → 404). Test `spa_test.go`.
+- `docker-compose.yml`: service `app` (profile `prod`, port `APP_PORT` default 8000, volume `audio`, DB/reazon/voicevox lewat nama service). `.env.example` + `APP_PORT`/`APP_URL`.
+- Halaman `/about` (kredit `VOICEVOX:波音リツ`, ReazonSpeech, kagome), link "Tentang" di navbar; boleh dibuka sebelum placement.
+- Diuji di container: seed 155 materi + audio (~3,7 menit), `/`, `/placement` → index, aset cache, `/audio/1.wav`, `/api/nope` 404, attempt materi 1 = 100 (ffmpeg + reazon dari container), `/about`. RAM: app ~160 MB, reazon ~590 MB, postgres ~30 MB, voicevox ~560 MB (hanya untuk seed). `go vet`, `go test`, `tsc -b`, `oxlint`.
+- Belum: hosting VPS + HTTPS (reverse proxy, `COOKIE_SECURE=true`), backup volume `pgdata`/`audio`. Whisper tidak ikut image production.
+- Masalah terbuka yang masih ada: lihat fase 2.5 (kesalahan fonetik halus) dan fase 7 (pasangan minimal disembunyikan di shadowing).

@@ -75,6 +75,7 @@ func main() {
 		FrontendURL:  cfg.FrontendURL,
 		CookieSecure: cfg.CookieSecure,
 		AudioDir:     cfg.AudioDir,
+		StaticDir:    cfg.StaticDir,
 	})
 
 	log.Printf("API jalan di :%s (stt: %s)", cfg.Port, cfg.STTEngine)

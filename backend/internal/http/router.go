@@ -5,6 +5,9 @@ package http
 
 import (
 	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -28,6 +31,7 @@ type Deps struct {
 	FrontendURL  string
 	CookieSecure bool
 	AudioDir     string // folder audio materi; kosong = tidak dilayani
+	StaticDir    string // build frontend (production); kosong = tidak dilayani
 }
 
 // NewRouter menyusun semua route.
@@ -86,6 +90,9 @@ func NewRouter(d Deps) *gin.Engine {
 	if d.AudioDir != "" {
 		r.Static("/audio", d.AudioDir)
 	}
+	if d.StaticDir != "" {
+		r.NoRoute(spa(d.StaticDir))
+	}
 
 	return r
 }
@@ -106,5 +113,36 @@ func cors(origin string) gin.HandlerFunc {
 			return
 		}
 		c.Next()
+	}
+}
+
+// spa melayani build frontend untuk semua path yang tidak cocok dengan route
+// lain. File yang ada (misal /assets/index-xxx.js) dikirim apa adanya; path
+// lain (/drill, /placement, ...) dapat index.html supaya React Router yang
+// menangani. Path /api/* yang tidak dikenal tetap 404 JSON.
+func spa(dir string) gin.HandlerFunc {
+	index := filepath.Join(dir, "index.html")
+	return func(c *gin.Context) {
+		p := c.Request.URL.Path
+		if c.Request.Method != http.MethodGet && c.Request.Method != http.MethodHead {
+			c.JSON(http.StatusNotFound, gin.H{"error": "tidak ditemukan"})
+			return
+		}
+		if strings.HasPrefix(p, "/api/") || strings.HasPrefix(p, "/audio/") {
+			c.JSON(http.StatusNotFound, gin.H{"error": "tidak ditemukan"})
+			return
+		}
+		// Clean("/" + p) membuang "../", jadi tidak bisa keluar dari dir.
+		f := filepath.Join(dir, filepath.Clean("/"+p))
+		if info, err := os.Stat(f); err == nil && !info.IsDir() {
+			if strings.HasPrefix(p, "/assets/") {
+				// Nama file Vite berisi hash konten → aman di-cache lama.
+				c.Header("Cache-Control", "public, max-age=31536000, immutable")
+			}
+			c.File(f)
+			return
+		}
+		c.Header("Cache-Control", "no-cache") // index.html selalu dicek ulang
+		c.File(index)
 	}
 }

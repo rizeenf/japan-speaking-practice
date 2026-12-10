@@ -17,6 +17,7 @@ type Config struct {
 	VoicevoxURL     string // base URL VOICEVOX Engine (dipakai seeder)
 	VoicevoxSpeaker int    // ID gaya suara VOICEVOX; 9 = 波音リツ (ノーマル)
 	AudioDir        string // folder file audio materi, dilayani di /audio
+	StaticDir       string // hasil build frontend (dist); kosong = tidak dilayani (dev pakai Vite)
 
 	DatabaseURL  string
 	JWTSecret    string // kunci HMAC access token; wajib, min 32 karakter
@@ -35,6 +36,7 @@ func Load() Config {
 		VoicevoxURL:     getEnv("VOICEVOX_URL", "http://localhost:50021"),
 		VoicevoxSpeaker: getEnvInt("VOICEVOX_SPEAKER", 9),
 		AudioDir:        getEnv("AUDIO_DIR", "storage/audio"),
+		StaticDir:       os.Getenv("STATIC_DIR"),
 
 		DatabaseURL:  getEnv("DATABASE_URL", "postgres://app:app@localhost:5433/japanese_speaking?sslmode=disable"),
 		JWTSecret:    os.Getenv("JWT_SECRET"),

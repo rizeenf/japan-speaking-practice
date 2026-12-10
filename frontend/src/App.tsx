@@ -7,6 +7,7 @@ import { useAuth } from './features/auth/AuthContext'
 import { AuthPage } from './features/auth/AuthPage'
 import { AuthProvider } from './features/auth/AuthProvider'
 import { RequireAuth } from './features/auth/RequireAuth'
+import { AboutPage } from './features/about/AboutPage'
 import { DrillPage } from './features/drill/DrillPage'
 import { PlacementPage } from './features/placement/PlacementPage'
 import { HistoryPage } from './features/history/HistoryPage'
@@ -33,7 +34,7 @@ function ProgressChip() {
 function PlacementGate({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const { pathname } = useLocation()
-  if (user && user.jlpt_level === null && pathname !== '/placement') return <Navigate to="/placement" replace />
+  if (user && user.jlpt_level === null && !['/placement', '/about'].includes(pathname)) return <Navigate to="/placement" replace />
   return children
 }
 
@@ -55,6 +56,7 @@ function NavBar() {
           {user && <NavLink to="/placement">Level N{user.jlpt_level}</NavLink>}
         </>
       )}
+      <NavLink to="/about">Tentang</NavLink>
       <span className="nav-spacer" />
       {!loading &&
         (user ? (
@@ -80,6 +82,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<TranscribePage />} />
             <Route path="/shadowing" element={<ShadowingPage />} />
+            <Route path="/about" element={<AboutPage />} />
             <Route path="/login" element={<AuthPage mode="login" />} />
             <Route path="/register" element={<AuthPage mode="register" />} />
             <Route
