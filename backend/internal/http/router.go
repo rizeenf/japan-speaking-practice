@@ -66,6 +66,9 @@ func NewRouter(d Deps) *gin.Engine {
 		prog.GET("", ph.get)
 		prog.POST("/repair-streak", ph.repairStreak)
 
+		dh := &drillHandler{q: q}
+		api.GET("/drills/today", requireAuth(d.Tokens), dh.today)
+
 		mh := &materialHandler{q: q}
 		api.GET("/materials", mh.list)
 		api.GET("/materials/:id", mh.get)

@@ -117,6 +117,12 @@ func seedOne(ctx context.Context, q *db.Queries, reader *scoring.Reader, tts *sp
 	if it.Tags == nil {
 		it.Tags = []string{} // kolom tags NOT NULL
 	}
+	// Target skor dan audio VOICEVOX dibuat dari teks kanji, bukan dari
+	// furigana. Kalau kagome membaca teks berbeda dari furigana penulis,
+	// skor/audio bisa tidak cocok dengan yang ditampilkan → beri peringatan.
+	if got := reader.Kana(text); got != kana {
+		log.Printf("PERINGATAN %s: kagome membaca %s, furigana %s", text, got, kana)
+	}
 
 	m, err := q.UpsertMaterial(ctx, db.UpsertMaterialParams{
 		JlptLevel: it.Level,

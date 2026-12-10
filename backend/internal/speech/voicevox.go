@@ -3,6 +3,7 @@ package speech
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -33,7 +34,8 @@ func NewVoicevoxClient(baseURL string, speaker int) *VoicevoxClient {
 //  1. POST /audio_query?text=...  → JSON "query" (aksen, mora, kecepatan)
 //  2. POST /synthesis  dengan body JSON tadi → bytes WAV
 //
-// JSON query tidak perlu kita decode: cukup diteruskan apa adanya.
+// Di antara dua langkah itu, jeda hening awal/akhir diperpanjang (lihat
+// withSilence).
 func (c *VoicevoxClient) Synthesize(ctx context.Context, text string) ([]byte, error) {
 	sp := strconv.Itoa(c.speaker)
 
@@ -42,12 +44,33 @@ func (c *VoicevoxClient) Synthesize(ctx context.Context, text string) ([]byte, e
 	if err != nil {
 		return nil, fmt.Errorf("voicevox audio_query: %w", err)
 	}
+	if query, err = withSilence(query, silenceSeconds); err != nil {
+		return nil, fmt.Errorf("voicevox audio_query: %w", err)
+	}
 
 	wav, err := c.post(ctx, "/synthesis?speaker="+sp, query)
 	if err != nil {
 		return nil, fmt.Errorf("voicevox synthesis: %w", err)
 	}
 	return wav, nil
+}
+
+// silenceSeconds = jeda hening sebelum dan sesudah ucapan. Bawaan VOICEVOX
+// hanya 0,1 dtk; terlalu pendek untuk filter pembersih (dynaudnorm →
+// silenceremove), yang lalu memotong kata pertama.
+const silenceSeconds = 0.5
+
+// withSilence mengubah prePhonemeLength/postPhonemeLength di JSON query.
+// Di-decode ke map (bukan struct) supaya field lain yang tidak kita kenal
+// tetap ikut terkirim apa adanya.
+func withSilence(query []byte, sec float64) ([]byte, error) {
+	var m map[string]any
+	if err := json.Unmarshal(query, &m); err != nil {
+		return nil, err
+	}
+	m["prePhonemeLength"] = sec
+	m["postPhonemeLength"] = sec
+	return json.Marshal(m)
 }
 
 // post mengirim body JSON (boleh nil) dan mengembalikan body respons.

@@ -47,7 +47,7 @@ type Reward struct {
 	TotalXP        int     `json:"total_xp"`
 	Level          Level   `json:"level"`
 	LeveledUp      bool    `json:"leveled_up"`
-	Coins          int     `json:"coins"` // coin didapat dari aksi ini (milestone)
+	Coins          int     `json:"coins"` // coin didapat dari aksi ini (milestone streak + drill)
 	TotalCoins     int     `json:"total_coins"`
 	Streak         int     `json:"streak"`
 	StreakExtended bool    `json:"streak_extended"` // attempt pertama hari ini
@@ -80,8 +80,9 @@ func AttemptXPToday(ctx context.Context, q *db.Queries, userID int64, materialID
 // ApplyAttempt mencatat attempt yang SUDAH di-insert ke daily_activity,
 // lalu memperbarui XP, level, streak, coin, dan badge.
 // stats = baris user_stats yang dikunci (FOR UPDATE) di transaksi yang sama.
+// bonusCoins = coin dari sumber lain di attempt yang sama (daily drill).
 func ApplyAttempt(ctx context.Context, q *db.Queries, stats db.UserStat,
-	today time.Time, xp int, total float64) (Reward, error) {
+	today time.Time, xp int, total float64, bonusCoins int) (Reward, error) {
 	wasActiveToday := stats.LastActiveDate.Valid && stats.LastActiveDate.Time.Equal(today)
 
 	err := q.AddDailyActivity(ctx, db.AddDailyActivityParams{
@@ -91,7 +92,7 @@ func ApplyAttempt(ctx context.Context, q *db.Queries, stats db.UserStat,
 		return Reward{}, fmt.Errorf("daily activity: %w", err)
 	}
 
-	r, err := settle(ctx, q, stats, today, xp, 0, pgDate(today))
+	r, err := settle(ctx, q, stats, today, xp, bonusCoins, 0, pgDate(today))
 	if err != nil {
 		return Reward{}, err
 	}
@@ -139,7 +140,7 @@ func RepairStreak(ctx context.Context, q *db.Queries, stats db.UserStat, today t
 		return RepairResult{}, fmt.Errorf("repair day: %w", err)
 	}
 	// last_active_date tidak berubah: menambal bukan latihan.
-	r, err := settle(ctx, q, stats, today, 0, StreakRepairCost, stats.LastActiveDate)
+	r, err := settle(ctx, q, stats, today, 0, 0, StreakRepairCost, stats.LastActiveDate)
 	if err != nil {
 		return RepairResult{}, err
 	}
@@ -147,23 +148,23 @@ func RepairStreak(ctx context.Context, q *db.Queries, stats db.UserStat, today t
 }
 
 // settle menghitung ulang streak dari daily_activity, menambah XP,
-// memberi coin milestone, mengurangi coinCost, menyimpan user_stats,
-// dan memberi badge streak.
+// memberi coin milestone + coinGain, mengurangi coinCost, menyimpan
+// user_stats, dan memberi badge streak.
 func settle(ctx context.Context, q *db.Queries, stats db.UserStat, today time.Time,
-	xpGain, coinCost int, lastActive pgtype.Date) (Reward, error) {
+	xpGain, coinGain, coinCost int, lastActive pgtype.Date) (Reward, error) {
 	active, err := activeDays(ctx, q, stats.UserID)
 	if err != nil {
 		return Reward{}, err
 	}
 	streak := Streak(active, today)
 	longest := max(int(stats.LongestStreak), streak)
-	milestone := MilestoneCoins(int(stats.LongestStreak), longest)
+	gained := MilestoneCoins(int(stats.LongestStreak), longest) + coinGain
 
 	r := Reward{
 		XP:         xpGain,
 		TotalXP:    int(stats.Xp) + xpGain,
-		Coins:      milestone,
-		TotalCoins: int(stats.Coins) + milestone - coinCost,
+		Coins:      gained,
+		TotalCoins: int(stats.Coins) + gained - coinCost,
 		Streak:     streak,
 		NewBadges:  []Badge{}, // [] bukan null di JSON
 	}

@@ -12,7 +12,7 @@ function scoreTone(total: number): 'good' | 'fair' | 'poor' {
   return 'poor'
 }
 
-function ScoreBadge({ total }: { total: number }) {
+export function ScoreBadge({ total }: { total: number }) {
   const rounded = Math.round(total)
   return (
     <span className={`score-badge score-${scoreTone(total)}`} aria-label={`Skor ${rounded} dari 100`}>

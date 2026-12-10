@@ -10,7 +10,7 @@ Sudah jalan:
 - Rekam di browser, lalu dapat skor per mora (benar / salah / terlewat).
 - Akun (daftar, masuk, keluar).
 - Riwayat latihan bagi user yang login. Tamu tetap bisa berlatih, tapi skornya tidak disimpan.
-- Materi latihan dari database (N5/N4: kalimat, kata, pasangan minimal) dengan furigana dan contoh suara VOICEVOX.
+- Materi latihan dari database (N5–N1: kalimat, kata, pasangan minimal; 155 materi) dengan furigana dan contoh suara VOICEVOX.
 
 Belum ada: XP/level/streak, daily drill, shadowing, dan placement test.
 
@@ -159,7 +159,7 @@ curl -F "audio=@rekaman.webm" -F "target=<target.txt" http://localhost:8080/api/
 | `REAZON_URL` | `http://localhost:8082` | |
 | `WHISPER_URL` | `http://localhost:8081` | |
 | `VOICEVOX_URL` | `http://localhost:50021` | Dipakai `cmd/seed` |
-| `VOICEVOX_SPEAKER` | `3` | ID gaya suara (ずんだもん). Kalau diganti, ubah juga kredit di `TranscribePage.tsx` |
+| `VOICEVOX_SPEAKER` | `9` | ID gaya suara (波音リツ). Kalau diganti, ubah juga kredit di `frontend/src/features/practice/voicevox.ts` |
 | `AUDIO_DIR` | `storage/audio` | Folder audio materi, relatif ke `backend/` |
 
 Backend membaca environment variable dari shell, bukan dari file `.env`. `.env.example` hanya contoh nilai.
@@ -234,10 +234,10 @@ Supaya pilihan speaker tidak hilang saat seeder dijalankan lagi nanti, set varia
 
 ### 6. Ubah kredit di frontend
 
-Edit konstanta `VOICEVOX_CREDIT` di `frontend/src/features/practice/TranscribePage.tsx`, misalnya:
+Edit konstanta `VOICEVOX_CREDIT` di `frontend/src/features/practice/voicevox.ts` (dipakai halaman Latihan dan Drill), misalnya:
 
 ```ts
-const VOICEVOX_CREDIT = 'VOICEVOX:四国めたん'
+export const VOICEVOX_CREDIT = 'VOICEVOX:四国めたん'
 ```
 
 Ubah juga bagian **Kredit** di README ini.
@@ -259,4 +259,4 @@ Migrasi baru ditaruh di `backend/db/migrations/` dengan format `NNNNNN_nama.up.s
 
 ## Kredit
 
-Audio contoh dibuat dengan VOICEVOX (VOICEVOX:ずんだもん). Kredit dicantumkan di halaman latihan.
+Audio contoh dibuat dengan VOICEVOX (VOICEVOX:波音リツ). Kredit dicantumkan di halaman latihan.

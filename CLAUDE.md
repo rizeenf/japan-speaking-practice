@@ -19,7 +19,7 @@ Web app latihan berbicara bahasa Jepang: user membaca/menirukan kalimat, sistem 
 | Speech-to-text | **ReazonSpeech k2 v2 (sherpa-onnx, container :8082), filter ON** — diputuskan fase 2.5. whisper.cpp tetap ada di balik `STT_ENGINE=whisper` sebagai pembanding (lihat *Speech-to-text*) |
 | Konversi audio | `ffmpeg` dari Go (`os/exec`): webm/opus → WAV 16 kHz mono, filter pembersih opsional |
 | Teks → kana | `github.com/ikawaha/kagome/v2` v2.11.1 + kamus IPA, pakai field *pronunciation* |
-| TTS (shadowing) | VOICEVOX Engine (container). Audio digenerate saat materi di-insert, disimpan sebagai file. Fallback: `speechSynthesis` browser |
+| TTS (shadowing) | VOICEVOX Engine (container), speaker 9 = 波音リツ. Audio digenerate saat materi di-insert, disimpan sebagai file. Fallback: `speechSynthesis` browser |
 | Infra lokal | `docker-compose.yml`: postgres :5433 (host), whisper :8081, reazon :8082, voicevox :50021. API :8080, Vite :5173 |
 
 ## Struktur folder
@@ -40,7 +40,7 @@ Web app latihan berbicara bahasa Jepang: user membaca/menirukan kalimat, sistem 
 │   │   ├── http/                # router, handler, middleware (CORS manual ke FRONTEND_URL)
 │   │   ├── speech/              # ffmpeg, Transcriber + implementasinya, client voicevox
 │   │   ├── scoring/             # Normalize, SplitMora, Align, Score, Reader (kagome)
-│   │   ├── auth/ material/ practice/ progress/ drill/ placement/   # fase 3+
+│   │   ├── auth/ material/ progress/ drill/   # fase 3+ (placement/ menyusul)
 │   │   └── db/                  # hasil generate sqlc (jangan diedit manual)
 │   ├── testdata/eval/           # rekaman uji (di-gitignore)
 │   ├── db/migrations/  db/queries/  db/seed/  sqlc.yaml
@@ -160,6 +160,9 @@ cd frontend && npm run dev                 # Vite di :5173
 - Drive C: hampir penuh. Cache Go dipindah ke D: lewat `go env -w`: GOCACHE/GOMODCACHE/GOBIN di `D:\Rizki\.go-cache\` (`sqlc.exe`, `migrate.exe` di `bin`, sudah di PATH user).
 - `JWT_SECRET` kosong + `COOKIE_SECURE=false` → API memakai secret acak per proses (dev). Production wajib isi ≥ 32 karakter.
 - Kalau `docker` error `dockerDesktopLinuxEngine ... cannot find the file`, Docker Desktop belum jalan.
+- Audio tanpa jeda di awal + filter (`dynaudnorm` → `silenceremove`) → **kata pertama terpotong** (VOICEVOX bawaan hanya 0,1 dtk: kalimat turun ke 60–80, kata ke 0). `VoicevoxClient` sekarang set `prePhonemeLength`/`postPhonemeLength` = 0,5. User yang langsung bicara saat rekaman mulai kemungkinan kena juga → pertimbangkan pad hening di `ConvertToWAV`.
+- Target skor & audio VOICEVOX dibuat dari **teks kanji**, bukan furigana. Kagome bisa salah baca (降りそう→おりそう, 不足 tanpa rendaku, 間→ま). Seeder mencetak `PERINGATAN` kalau `Reader.Kana(text)` ≠ kana furigana → ubah kalimatnya sampai bersih. Mengganti teks materi lama = baris baru (kunci `(kind, text)`); supaya ID/riwayat tetap, `UPDATE materials SET text, ruby` dulu.
+- Go tidak membaca `.env` otomatis; default di `config.go` yang berlaku kecuali env var di-set.
 
 ## Cara kerja per sesi (hemat token)
 - Satu sesi = satu fase dari roadmap. Jangan lompat fase.
@@ -167,7 +170,7 @@ cd frontend && npm run dev                 # Vite di :5173
 - Kalau ada error, mulai dari pesan error + file terkait, jangan baca seluruh project.
 
 ## Status
-- Fase sekarang: **7** (fase 0–6 selesai; engine = reazon + filter)
+- Fase sekarang: **8** (fase 0–7 selesai; engine = reazon + filter)
 - Tools: Go 1.23.3 (auto toolchain ke 1.26), Node 22, ffmpeg 9.1, Docker Desktop, sqlc 1.31, migrate 4.20
 
 ### Hasil fase 2.5 (ringkas, detail di git `3953e13`)
@@ -193,14 +196,20 @@ cd frontend && npm run dev                 # Vite di :5173
 ### Fase 5 (ringkas, detail di git `04940f4`)
 - `POST /api/practice/score` = tamu, tidak menyimpan. `POST /api/practice/attempts` (login) = skor + simpan dalam transaksi `saveAttempt` (lock `user_stats` FOR UPDATE). `/practice/best`, `/practice/stats`. Agregat SQL dibulatkan 1 desimal; `MaterialBest` sengaja TIDAK dibulatkan (dibandingkan dengan `a.Total`).
 
-### Fase 6 (2026-12-10, diuji via curl + UI browser)
-- Migrasi `000004`: `daily_activity` (PK user+date, `repaired`), `badges` (katalog: first_90, streak_7, attempts_100), `user_badges`; backfill `daily_activity` dari attempt lama. `TouchLastActive` dihapus.
-- `internal/progress`: `rules.go` fungsi murni + test (ScoreXP, AttemptXP, LevelFor, Streak, RepairableDay, MilestoneCoins, Today/DayBounds). `progress.go`: `AttemptXPToday`, `ApplyAttempt`, `RepairStreak`, `GetSummary` — menerima `*db.Queries` yang terikat transaksi.
-- Anti-farming: XP attempt = `max(0, ScoreXP(total) − XP materi itu hari ini)` → total XP per materi per hari = XP skor terbaik. Kalimat bebas = 0 XP.
-- Level: naik dari L butuh `100 × L` XP. Streak dihitung ulang dari `daily_activity` (aktif = attempts > 0 atau repaired); `current_streak` di `user_stats` bisa basi, `GET /api/progress` selalu menghitung ulang.
-- Coin milestone streak 3/7/14/30/60/100 hari = 10/25/50/100/200/400, sekali seumur akun (berdasarkan `longest_streak`). Tambal = 20 coin, hanya lubang tepat 1 hari (kemarin, atau 2 hari lalu kalau kemarin aktif). Coin daily drill → fase 7.
-- "Hari ini" dihitung di Go (`time.LoadLocation(user.timezone)`, fallback Asia/Jakarta); `cmd/api` import `_ "time/tzdata"`.
-- API: respons attempt + `reward`; `GET /api/progress`; `POST /api/progress/repair-streak` (409 tidak ada lubang, 402 coin kurang).
-- Frontend: halaman `/progress` (bar level, streak, coin, tombol tambal, badge), chip `Lv · 🔥 · 🪙` di navbar, `RewardSummary` setelah attempt.
-- Diuji via curl (API build baru di :8090): XP 15 → attempt ulang 0 → skor lebih rendah 0 → materi lain 14; badge first_90; data palsu 6 hari + lubang kemarin → tambal: streak 8, +35 coin milestone, −20, badge streak_7; tambal ulang 409; coin kurang 402. User uji `p6test*@example.com` masih ada di DB lokal (hapus manual).
-- Fase berikutnya: **7** (daily drill).
+### Fase 6 (ringkas, detail di git `ab05089`)
+- `internal/progress`: `rules.go` fungsi murni + test, `progress.go` menerima `*db.Queries` terikat transaksi. Anti-farming XP = `max(0, ScoreXP(total) − XP materi itu hari ini)`; kalimat bebas 0 XP. Level L→L+1 butuh `100 × L` XP.
+- Streak selalu dihitung ulang dari `daily_activity` (`current_streak` di `user_stats` bisa basi). Milestone 3/7/14/30/60/100 hari = 10/25/50/100/200/400 coin (sekali seumur akun, via `longest_streak`). Tambal 20 coin, lubang tepat 1 hari.
+- "Hari ini" dihitung di Go dari `users.timezone` (fallback Asia/Jakarta, `cmd/api` import `_ "time/tzdata"`).
+- User uji `p6test*@example.com` masih ada di DB lokal (hapus manual).
+
+### Fase 7 (2026-12-10, diuji via curl; UI belum dicoba di browser)
+- Migrasi `000005`: `daily_drills` (PK date+jlpt_level, `material_ids BIGINT[]`, index GIN), `drill_completions` (PK user+date+level, `coins`).
+- Drill = 5 kalimat (`kind=sentence`) per level per tanggal (zona user). Dibuat *lazy* saat pertama diminta (`CreateDailyDrill`: urutan `md5(id || tanggal)`, `ON CONFLICT DO NOTHING`), lalu dibekukan → sama untuk semua user. Level tanpa kalimat → 404.
+- `internal/drill`: `rules.go` (Size=5, PassScore=70, Coins=10, `Progress`, `RewardFor`) + test; `drill.go` (`Ensure`, `Today`, `CheckCompletion`).
+- Selesai = semua item punya skor terbaik hari ini ≥ 70. Attempt dari halaman mana pun dihitung. `CheckCompletion` jalan di transaksi `saveAttempt` setelah insert; coin diteruskan ke `progress.ApplyAttempt(..., bonusCoins)` (satu `UpdateUserStats`). Coin drill **sekali per hari** — drill level lain tetap tercatat selesai tapi 0 coin.
+- API: `GET /api/drills/today?level=5` (login); respons attempt + `drill` (null / `{level,date,coins}`); `reward.coins` = milestone + drill.
+- Frontend: halaman `/drill` (pilih level, progress, daftar item + skor hari ini, rekam per item), banner drill selesai juga di halaman Latihan. `ScoreBadge` diekspor dari `HistoryPage`.
+- Diuji via curl: drill N5 sama untuk 2 user; 4 item lulus + 1 salah (35) → belum selesai; item terakhir benar → +10 coin; attempt ulang → null; drill N4 selesai → coin 0; level 2 → 404; level 9 → 400; tanpa token → 401. User uji `p7test*` sudah dihapus.
+- Materi: 155 total. Tiap level N5–N1 × (kalimat, kata, pasangan minimal) = 10 (N5 kalimat 15). Ditulis sendiri. Speaker VOICEVOX = 9 (波音リツ), kredit di `frontend/src/features/practice/voicevox.ts`; semua audio sudah digenerate ulang.
+- Cek audio VOICEVOX → skor sendiri (reazon + filter): kalimat 55/55 = 100, kata 41/50 ≥ 90, **pasangan minimal hanya 12/50 ≥ 90** (rata 72). Reazon menyamakan dua kata (さかさっか → さかさか) atau membuang satu; jeda `、` tidak membantu. Pasangan minimal sekarang tidak adil untuk user → perlu dinilai per kata / forced alignment, atau sembunyikan dulu.
+- Fase berikutnya: **8**.

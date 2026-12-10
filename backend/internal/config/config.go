@@ -15,7 +15,7 @@ type Config struct {
 	FrontendURL string // origin yang diizinkan CORS
 
 	VoicevoxURL     string // base URL VOICEVOX Engine (dipakai seeder)
-	VoicevoxSpeaker int    // ID gaya suara VOICEVOX; 3 = ずんだもん (ノーマル)
+	VoicevoxSpeaker int    // ID gaya suara VOICEVOX; 9 = 波音リツ (ノーマル)
 	AudioDir        string // folder file audio materi, dilayani di /audio
 
 	DatabaseURL  string
@@ -33,7 +33,7 @@ func Load() Config {
 		FrontendURL: getEnv("FRONTEND_URL", "http://localhost:5173"),
 
 		VoicevoxURL:     getEnv("VOICEVOX_URL", "http://localhost:50021"),
-		VoicevoxSpeaker: getEnvInt("VOICEVOX_SPEAKER", 3),
+		VoicevoxSpeaker: getEnvInt("VOICEVOX_SPEAKER", 9),
 		AudioDir:        getEnv("AUDIO_DIR", "storage/audio"),
 
 		DatabaseURL:  getEnv("DATABASE_URL", "postgres://app:app@localhost:5433/japanese_speaking?sslmode=disable"),

@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/rizeenf/japan-speaking-practice/backend/internal/db"
+	"github.com/rizeenf/japan-speaking-practice/backend/internal/drill"
 	"github.com/rizeenf/japan-speaking-practice/backend/internal/progress"
 	"github.com/rizeenf/japan-speaking-practice/backend/internal/scoring"
 )
@@ -60,6 +61,8 @@ type attemptResponse struct {
 	NewBest  bool     `json:"new_best"`
 	// Reward = XP, level, coin, streak, dan badge baru dari attempt ini.
 	Reward progress.Reward `json:"reward"`
+	// Drill = daily drill yang baru selesai karena attempt ini; null kalau tidak ada.
+	Drill *drill.Completion `json:"drill"`
 }
 
 // createAttempt: POST /api/practice/attempts (wajib login).
@@ -101,7 +104,7 @@ func (h *speechHandler) createAttempt(c *gin.Context) {
 	}
 
 	a, prev := saved.attempt, saved.prev
-	out := attemptResponse{scoreResponse: resp, AttemptID: a.ID, Reward: saved.reward}
+	out := attemptResponse{scoreResponse: resp, AttemptID: a.ID, Reward: saved.reward, Drill: saved.drill}
 	if materialID.Valid {
 		if prev.Attempts > 0 {
 			out.PrevBest = &prev.BestTotal
@@ -118,6 +121,7 @@ type savedAttempt struct {
 	attempt db.Attempt
 	prev    db.MaterialBestRow // skor terbaik materi sebelum attempt ini
 	reward  progress.Reward
+	drill   *drill.Completion // nil = tidak ada drill yang baru selesai
 }
 
 // saveAttempt menyimpan attempt dalam satu transaksi:
@@ -125,7 +129,8 @@ type savedAttempt struct {
 //  2. baca skor terbaik sebelumnya untuk materi ini,
 //  3. hitung XP (anti-farming: XP materi ini yang sudah didapat hari ini),
 //  4. insert attempt,
-//  5. update daily_activity, XP, level, streak, coin, badge.
+//  5. cek apakah attempt ini menyelesaikan daily drill (coin),
+//  6. update daily_activity, XP, level, streak, coin, badge.
 //
 // Kalau satu langkah gagal, semuanya dibatalkan (rollback).
 func (h *speechHandler) saveAttempt(ctx context.Context, p db.CreateAttemptParams) (savedAttempt, error) {
@@ -166,7 +171,15 @@ func (h *speechHandler) saveAttempt(ctx context.Context, p db.CreateAttemptParam
 	if out.attempt, err = qtx.CreateAttempt(ctx, p); err != nil {
 		return out, fmt.Errorf("create attempt: %w", err)
 	}
-	if out.reward, err = progress.ApplyAttempt(ctx, qtx, stats, today, xp, float64(p.Total)); err != nil {
+	// Setelah insert, supaya attempt ini ikut dihitung di skor terbaik hari ini.
+	if out.drill, err = drill.CheckCompletion(ctx, qtx, p.UserID, p.MaterialID, today, loc); err != nil {
+		return out, err
+	}
+	bonus := 0
+	if out.drill != nil {
+		bonus = out.drill.Coins
+	}
+	if out.reward, err = progress.ApplyAttempt(ctx, qtx, stats, today, xp, float64(p.Total), bonus); err != nil {
 		return out, err
 	}
 	if err := tx.Commit(ctx); err != nil {

@@ -6,6 +6,7 @@ import { useAuth } from './features/auth/AuthContext'
 import { AuthPage } from './features/auth/AuthPage'
 import { AuthProvider } from './features/auth/AuthProvider'
 import { RequireAuth } from './features/auth/RequireAuth'
+import { DrillPage } from './features/drill/DrillPage'
 import { HistoryPage } from './features/history/HistoryPage'
 import { ProgressPage } from './features/progress/ProgressPage'
 import { TranscribePage } from './features/practice/TranscribePage'
@@ -30,6 +31,7 @@ function NavBar() {
   return (
     <nav className="nav">
       <NavLink to="/" end>Latihan</NavLink>
+      {user && <NavLink to="/drill">Drill</NavLink>}
       {user && <NavLink to="/history">Riwayat</NavLink>}
       {user && <NavLink to="/progress">Progres</NavLink>}
       <span className="nav-spacer" />
@@ -62,6 +64,14 @@ export default function App() {
               element={
                 <RequireAuth>
                   <ProgressPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/drill"
+              element={
+                <RequireAuth>
+                  <DrillPage />
                 </RequireAuth>
               }
             />

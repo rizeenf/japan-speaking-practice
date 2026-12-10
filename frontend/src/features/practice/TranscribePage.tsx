@@ -12,6 +12,7 @@ import { RewardSummary } from '../progress/RewardSummary'
 import { useLocalStorage } from '../../hooks/useLocalStorage'
 import { useAuth } from '../auth/AuthContext'
 import { SampleAudio } from './SampleAudio'
+import { VOICEVOX_CREDIT } from './voicevox'
 
 const LEVELS = [5, 4, 3, 2, 1]
 const KINDS: { value: MaterialKind; label: string }[] = [
@@ -19,10 +20,6 @@ const KINDS: { value: MaterialKind; label: string }[] = [
   { value: 'word', label: 'Kata' },
   { value: 'minimal_pair', label: 'Pasangan minimal' },
 ]
-
-// Kredit wajib sesuai ketentuan karakter VOICEVOX yang dipakai seeder
-// (VOICEVOX_SPEAKER=3). Ubah kalau speaker diganti.
-const VOICEVOX_CREDIT = 'VOICEVOX:ずんだもん'
 
 export function TranscribePage() {
   const [level, setLevel] = useLocalStorage('practiceLevel', 5)
@@ -76,7 +73,7 @@ export function TranscribePage() {
       if (user) {
         setResult(await createAttempt(recorded, target))
         // Attempt baru tersimpan: tandai cache riwayat/statistik basi supaya di-fetch ulang.
-        for (const key of ['attempts', 'best', 'stats', 'progress']) void queryClient.invalidateQueries({ queryKey: [key] })
+        for (const key of ['attempts', 'best', 'stats', 'progress', 'drill']) void queryClient.invalidateQueries({ queryKey: [key] })
       } else {
         setResult(await scoreAttempt(recorded, target))
       }
@@ -200,6 +197,12 @@ export function TranscribePage() {
               ? 'Tersimpan. Ini skor pertamamu untuk materi ini.'
               : `Rekor baru! Sebelumnya ${Math.round(result.prev_best)}.`
             : `Tersimpan. Skor terbaikmu tetap ${Math.round(result.prev_best ?? 0)}.`}
+        </p>
+      )}
+
+      {result && 'drill' in result && result.drill && (
+        <p className="best-banner" aria-live="polite">
+          🎯 Drill harian N{result.drill.level} selesai!{result.drill.coins > 0 && ` +${result.drill.coins} coin`}
         </p>
       )}
 

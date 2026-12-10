@@ -1,4 +1,5 @@
 import { apiFetch } from './client'
+import type { DrillCompletion } from './drills'
 import type { Reward } from './progress'
 import { extensionFor } from './speech'
 
@@ -31,6 +32,8 @@ export type AttemptResult = ScoreResult & {
   prev_best: number | null
   new_best: boolean
   reward: Reward
+  /** daily drill yang baru selesai karena attempt ini; null = tidak ada */
+  drill: DrillCompletion | null
 }
 
 /** Target = materi dari DB (teks diambil server) atau kalimat bebas. */

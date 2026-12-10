@@ -42,6 +42,21 @@ type DailyActivity struct {
 	Repaired bool        `json:"repaired"`
 }
 
+type DailyDrill struct {
+	Date        pgtype.Date        `json:"date"`
+	JlptLevel   int16              `json:"jlpt_level"`
+	MaterialIds []int64            `json:"material_ids"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+type DrillCompletion struct {
+	UserID      int64              `json:"user_id"`
+	Date        pgtype.Date        `json:"date"`
+	JlptLevel   int16              `json:"jlpt_level"`
+	Coins       int32              `json:"coins"`
+	CompletedAt pgtype.Timestamptz `json:"completed_at"`
+}
+
 type Material struct {
 	ID        int64              `json:"id"`
 	JlptLevel int16              `json:"jlpt_level"`
