@@ -37,7 +37,7 @@ export function ShadowingPage() {
   const [kind, setKind] = useLocalStorage<MaterialKind>('shadowKind', 'sentence')
   const [rate, setRate] = useLocalStorage('shadowRate', 1)
   const [mode, setMode] = useLocalStorage<Mode>('shadowMode', 'repeat')
-  const [showText, setShowText] = useLocalStorage('shadowShowText', true)
+  const [showText, setShowText] = useLocalStorage('shadowShowText', false)
   const [showFurigana, setShowFurigana] = useLocalStorage('showFurigana', true)
   const [index, setIndex] = useState(0)
   const { user } = useAuth()
@@ -217,7 +217,7 @@ function ShadowingRound({ material, rate, mode, position, showText, onShowText, 
             <p className="muted">{material.meaning_id}</p>
           </>
         ) : (
-          <p className="muted">Teks disembunyikan: tirukan dari pendengaran saja.</p>
+          <p className="muted">Teks disembunyikan: coba tirukan dari pendengaran dulu. Centang "Teks" kalau perlu melihatnya.</p>
         )}
 
         <button type="button" className="link-btn" onClick={() => void sample.play(rate)} disabled={busy}>
