@@ -7,7 +7,8 @@ COPY *.go ./
 RUN CGO_ENABLED=1 go build -o /out/reazon . \
     # Library .so sherpa-onnx + onnxruntime ikut di module Go; salin ke /out/lib
     && mkdir -p /out/lib \
-    && cp "$(go list -m -f '{{.Dir}}' github.com/k2-fsa/sherpa-onnx-go-linux/v2)"/lib/x86_64-unknown-linux-gnu/*.so /out/lib/
+    # Folder lib per arsitektur: x86_64 (Windows/Linux) atau aarch64 (Mac Apple Silicon)
+    && cp "$(go list -m -f '{{.Dir}}' github.com/k2-fsa/sherpa-onnx-go-linux/v2)"/lib/"$(uname -m)"-unknown-linux-gnu/*.so /out/lib/
 
 # Tahap 2: image runtime kecil, cukup binary + .so.
 FROM debian:bookworm-slim
