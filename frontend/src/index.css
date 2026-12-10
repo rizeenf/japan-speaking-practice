@@ -252,3 +252,13 @@ rt { font-size: 0.45em; font-weight: 400; color: var(--muted); }
 .drill-num { width: 1.5rem; text-align: center; font-weight: 700; color: var(--muted); }
 .drill-text { flex: 1; min-width: 0; font-size: 1.1rem; }
 .drill-item .score-badge { font-size: 0.9rem; min-width: 2.5rem; padding: 0.2rem 0.5rem; }
+
+/* Shadowing */
+.mode-picker { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; border: 0; padding: 0; margin: 0; }
+.mode-picker legend { float: left; margin-right: 0.25rem; padding: 0; }
+.mode-picker label { display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; }
+.mode-picker input { accent-color: var(--accent); }
+.switches { display: inline-flex; gap: 0.75rem; }
+.compare { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+.compare figure { margin: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+.compare figcaption { font-size: 0.85rem; }

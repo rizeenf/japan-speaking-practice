@@ -1,25 +1,19 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 
 import { listMaterials, type MaterialKind } from '../../api/materials'
-import { createAttempt, listBest, scoreAttempt, type AttemptResult, type ScoreResult } from '../../api/practice'
+import { listBest } from '../../api/practice'
 import { extensionFor } from '../../api/speech'
 import { Furigana } from '../../components/Furigana'
 import { Recorder } from '../../components/Recorder'
-import { ScoreCard } from '../../components/ScoreCard'
-import { RewardSummary } from '../progress/RewardSummary'
 import { useLocalStorage } from '../../hooks/useLocalStorage'
 import { useAuth } from '../auth/AuthContext'
+import { AttemptFeedback } from './AttemptFeedback'
+import { KINDS, LEVELS } from './options'
 import { SampleAudio } from './SampleAudio'
+import { useScoring } from './useScoring'
 import { VOICEVOX_CREDIT } from './voicevox'
-
-const LEVELS = [5, 4, 3, 2, 1]
-const KINDS: { value: MaterialKind; label: string }[] = [
-  { value: 'sentence', label: 'Kalimat' },
-  { value: 'word', label: 'Kata' },
-  { value: 'minimal_pair', label: 'Pasangan minimal' },
-]
 
 export function TranscribePage() {
   const [level, setLevel] = useLocalStorage('practiceLevel', 5)
@@ -27,12 +21,9 @@ export function TranscribePage() {
   const [index, setIndex] = useState(0)
   const [audio, setAudio] = useState<Blob | null>(null)
   const [audioUrl, setAudioUrl] = useState<string | null>(null)
-  const [result, setResult] = useState<ScoreResult | AttemptResult | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
+  const { result, error, loading, submit, reset } = useScoring()
   const [showFurigana, setShowFurigana] = useLocalStorage('showFurigana', true)
   const { user } = useAuth()
-  const queryClient = useQueryClient()
 
   const materials = useQuery({
     queryKey: ['materials', level, kind],
@@ -57,31 +48,14 @@ export function TranscribePage() {
   function resetAttempt() {
     setAudio(null)
     setAudioUrl(null)
-    setResult(null)
-    setError(null)
+    reset()
   }
 
   async function handleRecorded(recorded: Blob) {
     if (!material) return
     setAudio(recorded)
     setAudioUrl(URL.createObjectURL(recorded))
-    setResult(null)
-    setError(null)
-    setLoading(true)
-    try {
-      const target = { materialId: material.id }
-      if (user) {
-        setResult(await createAttempt(recorded, target))
-        // Attempt baru tersimpan: tandai cache riwayat/statistik basi supaya di-fetch ulang.
-        for (const key of ['attempts', 'best', 'stats', 'progress', 'drill']) void queryClient.invalidateQueries({ queryKey: [key] })
-      } else {
-        setResult(await scoreAttempt(recorded, target))
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Terjadi kesalahan.')
-    } finally {
-      setLoading(false)
-    }
+    await submit(recorded, { materialId: material.id })
   }
 
   function goTo(next: number) {
@@ -190,25 +164,7 @@ export function TranscribePage() {
         </p>
       )}
 
-      {result && 'attempt_id' in result && (
-        <p className={result.new_best ? 'best-banner' : 'muted'} aria-live="polite">
-          {result.new_best
-            ? result.prev_best === null
-              ? 'Tersimpan. Ini skor pertamamu untuk materi ini.'
-              : `Rekor baru! Sebelumnya ${Math.round(result.prev_best)}.`
-            : `Tersimpan. Skor terbaikmu tetap ${Math.round(result.prev_best ?? 0)}.`}
-        </p>
-      )}
-
-      {result && 'drill' in result && result.drill && (
-        <p className="best-banner" aria-live="polite">
-          🎯 Drill harian N{result.drill.level} selesai!{result.drill.coins > 0 && ` +${result.drill.coins} coin`}
-        </p>
-      )}
-
-      {result && 'reward' in result && <RewardSummary reward={result.reward} />}
-
-      {result && <ScoreCard result={result} />}
+      {result && <AttemptFeedback result={result} />}
 
       <footer className="credit muted">Contoh suara: {VOICEVOX_CREDIT}</footer>
     </main>

@@ -49,7 +49,10 @@ Web app latihan berbicara bahasa Jepang: user membaca/menirukan kalimat, sistem 
     ├── api/                     # client.ts (VITE_API_URL), practice.ts
     ├── components/              # Recorder, ScoreCard, Furigana
     ├── hooks/                   # useRecorder (MediaRecorder, auto-stop 30 dtk), useLocalStorage
-    └── features/practice/       # TranscribePage (materi dari API), SampleAudio
+    └── features/
+        ├── practice/            # TranscribePage, SampleAudio, useScoring + AttemptFeedback (dipakai bersama), options (LEVELS/KINDS)
+        ├── shadowing/           # ShadowingPage, useSamplePlayer (kecepatan + callback selesai), CompareAudio
+        └── auth/ drill/ history/ progress/
 ```
 
 ## Speech-to-text
@@ -160,7 +163,7 @@ cd frontend && npm run dev                 # Vite di :5173
 - Drive C: hampir penuh. Cache Go dipindah ke D: lewat `go env -w`: GOCACHE/GOMODCACHE/GOBIN di `D:\Rizki\.go-cache\` (`sqlc.exe`, `migrate.exe` di `bin`, sudah di PATH user).
 - `JWT_SECRET` kosong + `COOKIE_SECURE=false` → API memakai secret acak per proses (dev). Production wajib isi ≥ 32 karakter.
 - Kalau `docker` error `dockerDesktopLinuxEngine ... cannot find the file`, Docker Desktop belum jalan.
-- Audio tanpa jeda di awal + filter (`dynaudnorm` → `silenceremove`) → **kata pertama terpotong** (VOICEVOX bawaan hanya 0,1 dtk: kalimat turun ke 60–80, kata ke 0). `VoicevoxClient` sekarang set `prePhonemeLength`/`postPhonemeLength` = 0,5. User yang langsung bicara saat rekaman mulai kemungkinan kena juga → pertimbangkan pad hening di `ConvertToWAV`.
+- Audio tanpa jeda di awal + filter (`dynaudnorm` → `silenceremove`) → **kata pertama terpotong** (VOICEVOX bawaan hanya 0,1 dtk: kalimat turun ke 60–80, kata ke 0). `VoicevoxClient` sekarang set `prePhonemeLength`/`postPhonemeLength` = 0,5. Untuk rekaman user, `cleanFilter` diawali `adelay=250:all=1` (fase 8). Uji audio VOICEVOX yang hening awalnya dibuang: tanpa adelay 7/14 materi N5 kehilangan kata pertama (kata N4/N3 sampai skor 0), dengan adelay semuanya pulih. adelay 500/1000 ms mengubah hasil rekaman eval (02 turun ke 81,5, w09 berubah); 250 ms identik dengan filter lama di `cmd/evalstt`.
 - Target skor & audio VOICEVOX dibuat dari **teks kanji**, bukan furigana. Kagome bisa salah baca (降りそう→おりそう, 不足 tanpa rendaku, 間→ま). Seeder mencetak `PERINGATAN` kalau `Reader.Kana(text)` ≠ kana furigana → ubah kalimatnya sampai bersih. Mengganti teks materi lama = baris baru (kunci `(kind, text)`); supaya ID/riwayat tetap, `UPDATE materials SET text, ruby` dulu.
 - Go tidak membaca `.env` otomatis; default di `config.go` yang berlaku kecuali env var di-set.
 
@@ -170,7 +173,7 @@ cd frontend && npm run dev                 # Vite di :5173
 - Kalau ada error, mulai dari pesan error + file terkait, jangan baca seluruh project.
 
 ## Status
-- Fase sekarang: **8** (fase 0–7 selesai; engine = reazon + filter)
+- Fase sekarang: **9** (fase 0–8 selesai; engine = reazon + filter)
 - Tools: Go 1.23.3 (auto toolchain ke 1.26), Node 22, ffmpeg 9.1, Docker Desktop, sqlc 1.31, migrate 4.20
 
 ### Hasil fase 2.5 (ringkas, detail di git `3953e13`)
@@ -212,4 +215,17 @@ cd frontend && npm run dev                 # Vite di :5173
 - Diuji via curl: drill N5 sama untuk 2 user; 4 item lulus + 1 salah (35) → belum selesai; item terakhir benar → +10 coin; attempt ulang → null; drill N4 selesai → coin 0; level 2 → 404; level 9 → 400; tanpa token → 401. User uji `p7test*` sudah dihapus.
 - Materi: 155 total. Tiap level N5–N1 × (kalimat, kata, pasangan minimal) = 10 (N5 kalimat 15). Ditulis sendiri. Speaker VOICEVOX = 9 (波音リツ), kredit di `frontend/src/features/practice/voicevox.ts`; semua audio sudah digenerate ulang.
 - Cek audio VOICEVOX → skor sendiri (reazon + filter): kalimat 55/55 = 100, kata 41/50 ≥ 90, **pasangan minimal hanya 12/50 ≥ 90** (rata 72). Reazon menyamakan dua kata (さかさっか → さかさか) atau membuang satu; jeda `、` tidak membantu. Pasangan minimal sekarang tidak adil untuk user → perlu dinilai per kata / forced alignment, atau sembunyikan dulu.
-- Fase berikutnya: **8**.
+
+### Fase 8 (2026-12-10): shadowing
+- Murni frontend + satu perubahan filter. Tanpa endpoint/migrasi baru; skor lewat `/api/practice/score` / `attempts` seperti biasa (attempt shadowing tidak dibedakan dari latihan biasa di DB).
+- Halaman `/shadowing` (tamu juga boleh). Jenis: kalimat & kata (pasangan minimal disembunyikan, lihat fase 7). Pilihan di localStorage: level, jenis, kecepatan, mode, tampil teks.
+  - Mode **dengar → ulangi**: contoh diputar, mic baru menyala setelah contoh selesai (suara contoh tidak ikut terekam), label "Ucapkan sekarang!" baru muncul saat recorder benar-benar jalan.
+  - Mode **bersamaan**: recorder mulai dulu, contoh diputar setelah `start()` resolve true. Wajib headphone (diberi peringatan).
+  - Batas rekam otomatis dari durasi contoh: repeat `1,5 × dur/rate + 2`, bersamaan `dur/rate + 2`, dibatasi 4–30 dtk, 15 dtk kalau durasi tidak diketahui (suara browser). Tombol "Selesai" untuk berhenti manual.
+  - Kecepatan 0.75x/1x = `playbackRate` + `defaultPlaybackRate` (nada tetap via `preservesPitch`), tanpa generate ulang audio.
+  - `CompareAudio`: dua `<audio controls>` berdampingan + "putar bergantian (contoh → kamu)". Rekaman user hanya blob URL di browser, tidak disimpan server.
+- Refactor: `useScoring` (submit + invalidasi cache) dan `AttemptFeedback` (banner simpan/rekor/drill + reward + ScoreCard) dipakai TranscribePage & ShadowingPage. `useRecorder.start()` sekarang resolve boolean dan tidak menyalakan mic kalau komponen sudah dilepas saat izin diminta.
+- `cleanFilter` + `adelay=250:all=1` (lihat *Jebakan*). `cmd/evalstt` reazon: identik dengan sebelumnya (filter 9/10, rata 91,7).
+- Diuji: `tsc -b`, `oxlint`, `go vet`, `go test`, skor via API port uji. **UI shadowing belum dicoba di browser** (alur mic/headphone perlu dicoba manual).
+- DrillPage masih punya `LEVELS` sendiri (bisa diganti `practice/options`).
+- Fase berikutnya: **9** (placement test).

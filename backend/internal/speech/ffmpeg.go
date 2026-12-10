@@ -11,6 +11,11 @@ import (
 
 // cleanFilter membersihkan rekaman mic sebelum dikirim ke whisper.
 // Filter dijalankan berurutan (dipisah koma):
+//   - adelay: sisipkan 0,25 detik hening di AWAL. Tanpa bantalan ini, rekaman
+//     yang langsung berisi suara (user bicara begitu mic menyala) kehilangan
+//     kata pertamanya: afftdn/dynaudnorm butuh "pemanasan" di awal audio,
+//     sehingga suku kata pertama melemah lalu ikut dipotong silenceremove.
+//     Hening berlebih dibuang lagi oleh silenceremove di bawah.
 //   - highpass/lowpass: buang dengung rendah (AC, kipas) dan desis tinggi;
 //     suara manusia ada di sekitar 80–7600 Hz.
 //   - afftdn: kurangi noise latar yang konstan, dibuat lembut supaya suara tidak cempreng.
@@ -21,7 +26,8 @@ import (
 //     potong lagi (= hening di AKHIR), dan balik ke urutan semula.
 //     Jeda di tengah kalimat tidak disentuh karena nanti dipakai untuk skor fluency.
 //     start_silence=0.3 menyisakan 0.3 detik hening sebagai bantalan.
-const cleanFilter = "highpass=f=80,lowpass=f=7600," +
+const cleanFilter = "adelay=250:all=1," +
+	"highpass=f=80,lowpass=f=7600," +
 	"afftdn=nr=10:nf=-40," +
 	"dynaudnorm=f=150:g=15," +
 	trimStart + ",areverse," + trimStart + ",areverse"

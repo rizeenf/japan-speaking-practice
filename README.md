@@ -11,8 +11,10 @@ Sudah jalan:
 - Akun (daftar, masuk, keluar).
 - Riwayat latihan bagi user yang login. Tamu tetap bisa berlatih, tapi skornya tidak disimpan.
 - Materi latihan dari database (N5–N1: kalimat, kata, pasangan minimal; 155 materi) dengan furigana dan contoh suara VOICEVOX.
+- XP, level, coin, streak (bisa ditambal), badge, dan daily drill per level.
+- Shadowing: dengar contoh lalu ulangi (atau bicara bersamaan), kecepatan 0.75x / 1x, bandingkan rekamanmu dengan contoh.
 
-Belum ada: XP/level/streak, daily drill, shadowing, dan placement test.
+Belum ada: placement test.
 
 ## Stack
 
@@ -234,7 +236,7 @@ Supaya pilihan speaker tidak hilang saat seeder dijalankan lagi nanti, set varia
 
 ### 6. Ubah kredit di frontend
 
-Edit konstanta `VOICEVOX_CREDIT` di `frontend/src/features/practice/voicevox.ts` (dipakai halaman Latihan dan Drill), misalnya:
+Edit konstanta `VOICEVOX_CREDIT` di `frontend/src/features/practice/voicevox.ts` (dipakai halaman Latihan, Shadowing, dan Drill), misalnya:
 
 ```ts
 export const VOICEVOX_CREDIT = 'VOICEVOX:四国めたん'

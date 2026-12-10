@@ -10,6 +10,7 @@ import { DrillPage } from './features/drill/DrillPage'
 import { HistoryPage } from './features/history/HistoryPage'
 import { ProgressPage } from './features/progress/ProgressPage'
 import { TranscribePage } from './features/practice/TranscribePage'
+import { ShadowingPage } from './features/shadowing/ShadowingPage'
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
@@ -31,6 +32,7 @@ function NavBar() {
   return (
     <nav className="nav">
       <NavLink to="/" end>Latihan</NavLink>
+      <NavLink to="/shadowing">Shadowing</NavLink>
       {user && <NavLink to="/drill">Drill</NavLink>}
       {user && <NavLink to="/history">Riwayat</NavLink>}
       {user && <NavLink to="/progress">Progres</NavLink>}
@@ -57,6 +59,7 @@ export default function App() {
           <NavBar />
           <Routes>
             <Route path="/" element={<TranscribePage />} />
+            <Route path="/shadowing" element={<ShadowingPage />} />
             <Route path="/login" element={<AuthPage mode="login" />} />
             <Route path="/register" element={<AuthPage mode="register" />} />
             <Route

@@ -47,9 +47,9 @@ Fase,Task,Status,Belajar Go,Catatan
 7 · Daily drill,Generator daily drill per level (sama untuk semua user di tanggal itu),Belum,Seed random deterministik,
 7 · Daily drill,Halaman daily drill + target harian,Belum,,
 7 · Daily drill,Reward coin saat drill selesai,Belum,,
-8 · Shadowing,Mode shadowing: putar audio VOICEVOX → rekam → skor,Belum,,
-8 · Shadowing,Putar rekaman sendiri vs audio asli berdampingan,Belum,Serve file statis,
-8 · Shadowing,Opsi kecepatan audio (0.75x / 1x),Belum,,
+8 · Shadowing,Mode shadowing: putar audio VOICEVOX → rekam → skor,Selesai,,"Mode dengar→ulangi + bersamaan (headphone). Filter dapat adelay 0,25 dtk"
+8 · Shadowing,Putar rekaman sendiri vs audio asli berdampingan,Selesai,Serve file statis,Rekaman tetap di browser (blob URL)
+8 · Shadowing,Opsi kecepatan audio (0.75x / 1x),Selesai,,playbackRate (nada tetap)
 9 · Placement test,Set soal bertingkat N5 → N1,Belum,,
 9 · Placement test,Logika level awal (level tertinggi dengan rata-rata ≥ 70),Belum,,
 9 · Placement test,Onboarding: user baru → placement test → level awal,Belum,,

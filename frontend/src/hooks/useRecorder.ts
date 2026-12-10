@@ -21,6 +21,7 @@ export function useRecorder({ maxSeconds, onComplete }: Options) {
 
   const recorderRef = useRef<MediaRecorder | null>(null)
   const timerRef = useRef<number | null>(null)
+  const mountedRef = useRef(false)
   // Simpan callback terbaru di ref supaya onstop selalu memanggil versi terbaru.
   const onCompleteRef = useRef(onComplete)
   useEffect(() => {
@@ -39,11 +40,12 @@ export function useRecorder({ maxSeconds, onComplete }: Options) {
     if (rec && rec.state !== 'inactive') rec.stop()
   }, [])
 
-  const start = useCallback(async () => {
+  /** Mulai merekam. Resolve true kalau perekaman benar-benar sudah berjalan. */
+  const start = useCallback(async (): Promise<boolean> => {
     setError(null)
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       setError('Browser ini tidak mendukung perekaman audio.')
-      return
+      return false
     }
 
     setStatus('requesting')
@@ -55,7 +57,12 @@ export function useRecorder({ maxSeconds, onComplete }: Options) {
     } catch {
       setStatus('idle')
       setError('Izin mikrofon ditolak atau mikrofon tidak ditemukan.')
-      return
+      return false
+    }
+    // Komponen sudah dilepas selagi menunggu izin mic: jangan mulai merekam.
+    if (!mountedRef.current) {
+      stream.getTracks().forEach((t) => t.stop())
+      return false
     }
 
     const mimeType = pickMimeType()
@@ -85,11 +92,14 @@ export function useRecorder({ maxSeconds, onComplete }: Options) {
       setElapsed(secs)
       if (secs >= maxSeconds) stop()
     }, 100)
+    return true
   }, [maxSeconds, stop])
 
   // Bersihkan kalau komponen di-unmount saat masih merekam.
   useEffect(() => {
+    mountedRef.current = true
     return () => {
+      mountedRef.current = false
       clearTimer()
       const rec = recorderRef.current
       if (rec && rec.state !== 'inactive') {
