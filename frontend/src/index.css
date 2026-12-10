@@ -267,3 +267,173 @@ rt { font-size: 0.45em; font-weight: 400; color: var(--muted); }
 .placement-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
 .placement-levels { border-collapse: collapse; margin: 0.5rem 0; }
 .placement-levels th, .placement-levels td { padding: 0.25rem 0.75rem; text-align: left; border-bottom: 1px solid currentColor; border-color: rgb(128 128 128 / 0.3); }
+
+/* ===================================================================
+   Mobile-first (< 768 px): bar atas + tab bar bawah + action bar rekam.
+   Desktop (≥ 768 px) tetap memakai navbar atas (.nav).
+   =================================================================== */
+:root {
+  --tabbar-h: 3.75rem;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  -webkit-tap-highlight-color: transparent;
+}
+html, body { overflow-x: hidden; }
+
+/* Tombol sekunder & menu "Saya" (dipakai di semua ukuran layar) */
+.secondary-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 2.75rem; padding: 0.5rem 1rem;
+  border: 1px solid var(--border); border-radius: 0.6rem;
+  background: var(--card); color: var(--fg); font-weight: 600; text-decoration: none;
+}
+a.primary-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; text-decoration: none; }
+.button-row { display: flex; gap: 0.75rem; margin-top: 0.5rem; }
+.button-row > * { flex: 1; }
+.account-head { gap: 0.25rem; }
+.account-head .chip { align-self: flex-start; margin-top: 0.25rem; }
+.menu-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--card); overflow: hidden; }
+.menu-list li + li { border-top: 1px solid var(--border); }
+.menu-list a {
+  display: flex; align-items: baseline; gap: 0.5rem;
+  min-height: 3.25rem; padding: 0.9rem 1rem;
+  color: var(--fg); text-decoration: none; font-weight: 600;
+}
+.menu-list a::after { content: '›'; margin-left: auto; color: var(--muted); font-size: 1.25rem; line-height: 1; }
+.menu-list .muted { font-weight: 400; font-size: 0.85rem; }
+
+.topbar, .tabbar { display: none; }
+
+@media (max-width: 767px) {
+  .desktop-only { display: none !important; }
+  .mobile-only { display: flex; }
+
+  /* Bar atas: judul halaman + chip streak/coin */
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    align-items: center; gap: 0.5rem;
+    min-height: 3.25rem; padding: 0.5rem 1rem;
+    padding-top: calc(0.5rem + env(safe-area-inset-top, 0px));
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-title { font-weight: 700; font-size: 1.1rem; }
+  .topbar-back {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 2.25rem; height: 2.25rem; margin-left: -0.5rem;
+    font-size: 1.75rem; line-height: 1; color: var(--fg); text-decoration: none;
+  }
+
+  /* Tab bar bawah */
+  .tabbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    height: calc(var(--tabbar-h) + var(--safe-bottom));
+    padding-bottom: var(--safe-bottom);
+    background: var(--card); border-top: 1px solid var(--border);
+  }
+  .tab {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1rem;
+    color: var(--muted); text-decoration: none; font-size: 0.72rem; font-weight: 600;
+  }
+  .tab.active { color: var(--accent); }
+  .tab-icon { display: flex; }
+
+  /* Halaman: judul sudah ada di bar atas; ruang bawah untuk tab bar */
+  .page { padding: 1rem 1rem calc(var(--tabbar-h) + var(--safe-bottom) + 1.5rem); gap: 0.85rem; }
+  .page > h1 { display: none; }
+  .page > h1 + p.muted { font-size: 0.9rem; }
+
+  /* Tombol rekam = action bar lebar penuh, menempel di atas tab bar */
+  .recorder {
+    position: fixed; left: 0; right: 0; z-index: 25;
+    bottom: calc(var(--tabbar-h) + var(--safe-bottom));
+    flex-direction: column; align-items: stretch; gap: 0.4rem;
+    padding: 0.6rem 1rem;
+    background: color-mix(in srgb, var(--bg) 94%, transparent);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid var(--border);
+  }
+  .recorder .record-btn { width: 100%; min-height: 3.25rem; font-size: 1.1rem; }
+  .recorder-time, .recorder .error, .recorder .muted { text-align: center; font-size: 0.85rem; }
+  /* Selama placement (tanpa tab bar) action bar turun ke dasar layar */
+  body:not(:has(.tabbar)) .recorder { bottom: 0; padding-bottom: calc(0.6rem + var(--safe-bottom)); }
+  body:not(:has(.tabbar)) .page { padding-bottom: calc(var(--safe-bottom) + 1.5rem); }
+  /* Ruang tambahan supaya konten terakhir tidak tertutup action bar */
+  .page:has(.recorder) { padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 6.5rem); }
+  body:not(:has(.tabbar)) .page:has(.recorder) { padding-bottom: calc(var(--safe-bottom) + 6.5rem); }
+
+  /* Teks target: lebih kecil, jarak furigana wajar */
+  .target { font-size: 1.5rem; line-height: 1.9; }
+
+  /* Sebelumnya / Berikutnya = tombol besar, bukan link kecil */
+  .nav-row { gap: 0.75rem; }
+  .nav-row .link-btn {
+    flex: 1; min-height: 2.75rem;
+    border: 1px solid var(--border); border-radius: 0.6rem; background: var(--bg);
+    color: var(--fg); font-weight: 600;
+  }
+
+  /* Kontrol minimal 44 px supaya mudah disentuh */
+  .filter-row { gap: 0.5rem 0.75rem; }
+  .filter-row label { display: inline-flex; align-items: center; gap: 0.35rem; }
+  .filter-row select { min-height: 2.75rem; padding: 0.25rem 0.5rem; border-radius: 0.5rem; font-size: 1rem; }
+  .switch { min-height: 2.75rem; }
+  .switch input { width: 1.25rem; height: 1.25rem; }
+  .mode-picker label { min-height: 2.75rem; }
+  .mode-picker input { width: 1.2rem; height: 1.2rem; }
+  .card-header { align-items: center; }
+  .card-header > p { font-size: 0.85rem; }
+  .card { padding: 1rem; }
+  .tabs { margin: 0.25rem 0; }
+  .tabs button { min-height: 2.5rem; }
+  .drill-item { min-height: 3rem; }
+  .form input { min-height: 2.75rem; font-size: 1rem; } /* ≥ 16 px: iOS tidak zoom saat fokus */
+  .form button[type='submit'] { min-height: 2.75rem; }
+
+  /* Riwayat: badge di pojok kanan atas, mora memakai lebar penuh */
+  .history-item { position: relative; display: block; padding: 1rem; }
+  .history-item .score-badge { position: absolute; top: 0.85rem; right: 0.85rem; }
+  .history-target { padding-right: 4rem; font-size: 1.05rem; }
+  .stats { gap: 1rem 1.5rem; }
+  .stats-caption { margin-left: 0; width: 100%; }
+
+  /* Skor: label meter lebih sempit */
+  .score-part { grid-template-columns: 6rem 1fr; }
+  .score-number { font-size: 2.5rem; }
+  .mora-row { font-size: 1.3rem; }
+
+  .credit { margin-top: 0.5rem; }
+}
+
+/* Pengaturan ringkas (shadowing) */
+.settings { border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.settings summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; gap: 0.5rem;
+  min-height: 2.75rem; padding: 0.5rem 1rem; font-weight: 600;
+}
+.settings summary::-webkit-details-marker { display: none; }
+.settings summary::after { content: '▾'; margin-left: auto; color: var(--muted); }
+.settings[open] summary::after { content: '▴'; }
+.settings[open] { padding-bottom: 1rem; }
+.settings > :not(summary) { margin: 0.5rem 1rem 0; }
+.mode-picker legend { float: none; width: 100%; margin-bottom: 0.25rem; }
+
+@media (max-width: 767px) {
+  /* Mode = dua pilihan bersebelahan */
+  .mode-picker { gap: 0.5rem; }
+  .mode-picker label { flex: 1 1 10rem; border: 1px solid var(--border); border-radius: 0.6rem; padding: 0.4rem 0.75rem; }
+  .mode-picker label:has(input:checked) { border-color: var(--accent); }
+  /* Riwayat: chip mora tetap kecil, teks tidak tertimpa badge */
+  .mora-row.mora-row-small { font-size: 0.95rem; }
+  .history-text > p:not(.mora-row) { padding-right: 3.75rem; }
+}
+
+/* Desktop: navbar lebih lebar dari konten supaya semua menu muat satu baris */
+@media (min-width: 768px) {
+  .nav { max-width: 60rem; flex-wrap: wrap; row-gap: 0.5rem; }
+  .nav a, .nav .muted { white-space: nowrap; }
+  .nav .link-btn { align-self: center; }
+}
+/* scrollIntoView kartu skor tidak tertutup bar atas (mobile) */
+.score-card { scroll-margin-top: 4.5rem; }
+.next-btn { min-height: 2.75rem; }

@@ -220,7 +220,7 @@ export function PlacementPage() {
             </p>
             <p className="muted">{current.material.meaning_id}</p>
           </section>
-          <Recorder key={current.material.id} onRecorded={handleRecorded} disabled={busy} />
+          <Recorder key={current.material.id} onRecorded={handleRecorded} disabled={busy} busy={answer.isPending} />
         </>
       )}
       {!current && <p>Semua soal sudah dijawab. Selesaikan tes untuk melihat level awalmu.</p>}
@@ -230,12 +230,12 @@ export function PlacementPage() {
 
       {result && (
         <>
+          <ScoreCard result={result} />
           {items.some((i) => i.score === null) && (
-            <button type="button" onClick={next} disabled={busy}>
-              Lanjut →
+            <button type="button" className="primary-btn next-btn" onClick={next} disabled={busy}>
+              Soal berikutnya →
             </button>
           )}
-          <ScoreCard result={result} />
         </>
       )}
 

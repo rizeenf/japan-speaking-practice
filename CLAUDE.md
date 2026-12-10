@@ -47,12 +47,12 @@ Web app latihan berbicara bahasa Jepang: user membaca/menirukan kalimat, sistem 
 │   ├── storage/audio/           # WAV VOICEVOX hasil seeder, dilayani di /audio (di-gitignore)
 └── frontend/src/
     ├── api/                     # client.ts (VITE_API_URL), practice.ts
-    ├── components/              # Recorder, ScoreCard, Furigana
+    ├── components/              # Recorder, ScoreCard, Furigana, AppNav (navbar desktop + bar atas/tab bar mobile)
     ├── hooks/                   # useRecorder (MediaRecorder, auto-stop 30 dtk), useLocalStorage
     └── features/
         ├── practice/            # TranscribePage, SampleAudio, useScoring + AttemptFeedback (dipakai bersama), options (LEVELS/KINDS)
         ├── shadowing/           # ShadowingPage, useSamplePlayer (kecepatan + callback selesai), CompareAudio
-        └── auth/ drill/ history/ progress/
+        └── auth/ account/ (tab "Saya") drill/ history/ progress/ placement/ about/
 ```
 
 ## Speech-to-text
@@ -250,3 +250,14 @@ docker compose --profile prod run --rm app seed  # isi materi + audio ke volume 
 - Diuji di container: seed 155 materi + audio (~3,7 menit), `/`, `/placement` → index, aset cache, `/audio/1.wav`, `/api/nope` 404, attempt materi 1 = 100 (ffmpeg + reazon dari container), `/about`. RAM: app ~160 MB, reazon ~590 MB, postgres ~30 MB, voicevox ~560 MB (hanya untuk seed). `go vet`, `go test`, `tsc -b`, `oxlint`.
 - Belum: hosting VPS + HTTPS (reverse proxy, `COOKIE_SECURE=true`), backup volume `pgdata`/`audio`. Whisper tidak ikut image production.
 - Masalah terbuka yang masih ada: lihat fase 2.5 (kesalahan fonetik halus) dan fase 7 (pasangan minimal disembunyikan di shadowing).
+
+### UI mobile (2026-12-11, setelah fase 10)
+- Pasangan minimal disembunyikan di **semua** fitur: `KINDS` di `practice/options.ts` hanya kalimat + kata; `visibleKind()` mengembalikan pilihan lama di localStorage ke kalimat. Materinya tetap di DB.
+- Breakpoint 768 px. **Mobile**: `MobileTopBar` (judul halaman dari `TITLES`, chip 🔥/🪙, tombol ‹ untuk halaman di bawah "Saya") + `MobileTabBar` 4 tab (Latihan · Shadowing · Drill · Saya). Halaman baru `/me` (`AccountPage`): Progres, Riwayat, Tes level, Tentang, Keluar; tamu: Masuk/Daftar. `h1` halaman disembunyikan di mobile (judul sudah di bar atas). **Desktop**: `DesktopNav` (navbar lama, lebar 60rem, satu baris).
+- `.recorder` di mobile = action bar `fixed` lebar penuh di atas tab bar (di dasar layar kalau tab bar tidak ada, misal saat placement). `.page:has(.recorder)` diberi padding bawah. `Recorder` punya prop `busy` → label "Menilai ucapan…".
+- `ScoreCard` men-`scrollIntoView` dirinya saat hasil baru (hormati reduced-motion, `scroll-margin-top`). Urutan hasil: banner → skor → tombol lanjut → reward → rekaman.
+- Drill: kartu kalimat aktif di atas, daftar "Semua kalimat drill" di bawah. Shadowing: pengaturan diringkas jadi `<details className="settings">` satu baris.
+- Kontrol ≥ 44 px, input form 16 px (iOS tidak zoom), `viewport-fit=cover` + safe-area, `theme-color`.
+- Cara cek: skrip CDP tanpa dependency (Chrome headless + emulasi 390×844 + mic palsu) di scratchpad sesi ini, tidak di-commit. Chrome headless biasa (`--screenshot`) punya lebar minimal ~500 px → hasil 390 px menyesatkan.
+- **Mic di HP asli butuh HTTPS** (`getUserMedia` hanya di secure context; `http://192.168.x.x` diblokir). Uji di HP lewat tunnel HTTPS atau Chrome DevTools device mode.
+- Belum dicoba di HP asli.

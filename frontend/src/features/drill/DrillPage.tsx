@@ -113,6 +113,54 @@ export function DrillPage() {
         </section>
       )}
 
+      {current && (
+        <>
+          <section className="card">
+            <div className="card-header">
+              <p className="muted">{current.material.tags.length > 0 && `fokus: ${current.material.tags.join(', ')}`}</p>
+              <label className="switch">
+                <input type="checkbox" checked={showFurigana} onChange={(e) => setShowFurigana(e.target.checked)} />
+                Furigana
+              </label>
+            </div>
+            <p className="target" lang="ja">
+              <Furigana text={current.material.ruby} show={showFurigana} />
+            </p>
+            <p className="muted">{current.material.meaning_id}</p>
+            <SampleAudio key={current.material.id} material={current.material} />
+          </section>
+
+          <Recorder onRecorded={handleRecorded} busy={loading} />
+        </>
+      )}
+
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+
+      {result?.drill && (
+        <p className="best-banner" aria-live="polite">
+          🎯 Drill N{result.drill.level} selesai!{result.drill.coins > 0 && ` +${result.drill.coins} coin`}
+        </p>
+      )}
+      {result && <ScoreCard result={result} />}
+      {result && nextUnpassed && (
+        <button type="button" className="secondary-btn" onClick={() => select(nextUnpassed.material.id)}>
+          Kalimat berikutnya →
+        </button>
+      )}
+      {result && <RewardSummary reward={result.reward} />}
+
+      {audioUrl && (
+        <section className="card">
+          <h2>Rekamanmu</h2>
+          <audio controls src={audioUrl} />
+        </section>
+      )}
+
+      {items.length > 0 && <h2>Semua kalimat drill</h2>}
       {items.length > 0 && (
         <ol className="drill-list">
           {items.map((it, i) => (
@@ -132,54 +180,6 @@ export function DrillPage() {
           ))}
         </ol>
       )}
-
-      {current && (
-        <>
-          <section className="card">
-            <div className="card-header">
-              <p className="muted">{current.material.tags.length > 0 && `fokus: ${current.material.tags.join(', ')}`}</p>
-              <label className="switch">
-                <input type="checkbox" checked={showFurigana} onChange={(e) => setShowFurigana(e.target.checked)} />
-                Furigana
-              </label>
-            </div>
-            <p className="target" lang="ja">
-              <Furigana text={current.material.ruby} show={showFurigana} />
-            </p>
-            <p className="muted">{current.material.meaning_id}</p>
-            <SampleAudio key={current.material.id} material={current.material} />
-          </section>
-
-          <Recorder onRecorded={handleRecorded} disabled={loading} />
-        </>
-      )}
-
-      {audioUrl && (
-        <section className="card">
-          <h2>Rekamanmu</h2>
-          <audio controls src={audioUrl} />
-        </section>
-      )}
-
-      {loading && <p aria-live="polite">Menilai ucapan…</p>}
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-
-      {result?.drill && (
-        <p className="best-banner" aria-live="polite">
-          🎯 Drill N{result.drill.level} selesai!{result.drill.coins > 0 && ` +${result.drill.coins} coin`}
-        </p>
-      )}
-      {result && <RewardSummary reward={result.reward} />}
-      {result && nextUnpassed && (
-        <button type="button" className="link-btn" onClick={() => select(nextUnpassed.material.id)}>
-          Kalimat berikutnya →
-        </button>
-      )}
-      {result && <ScoreCard result={result} />}
 
       <footer className="credit muted">Contoh suara: {VOICEVOX_CREDIT}</footer>
     </main>

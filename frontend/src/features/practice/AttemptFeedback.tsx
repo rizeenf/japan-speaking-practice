@@ -2,7 +2,7 @@ import type { AttemptResult, ScoreResult } from '../../api/practice'
 import { ScoreCard } from '../../components/ScoreCard'
 import { RewardSummary } from '../progress/RewardSummary'
 
-/** Hasil penilaian: info simpan/rekor (login), drill selesai, reward, lalu ScoreCard. */
+/** Hasil penilaian: info simpan/rekor (login), drill selesai, ScoreCard, lalu reward. */
 export function AttemptFeedback({ result }: { result: ScoreResult | AttemptResult }) {
   return (
     <>
@@ -22,9 +22,9 @@ export function AttemptFeedback({ result }: { result: ScoreResult | AttemptResul
         </p>
       )}
 
-      {'reward' in result && <RewardSummary reward={result.reward} />}
-
       <ScoreCard result={result} />
+
+      {'reward' in result && <RewardSummary reward={result.reward} />}
     </>
   )
 }

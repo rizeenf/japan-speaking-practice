@@ -10,14 +10,15 @@ import { Recorder } from '../../components/Recorder'
 import { useLocalStorage } from '../../hooks/useLocalStorage'
 import { useAuth } from '../auth/AuthContext'
 import { AttemptFeedback } from './AttemptFeedback'
-import { KINDS, LEVELS } from './options'
+import { KINDS, LEVELS, visibleKind } from './options'
 import { SampleAudio } from './SampleAudio'
 import { useScoring } from './useScoring'
 import { VOICEVOX_CREDIT } from './voicevox'
 
 export function TranscribePage() {
   const [level, setLevel] = useLocalStorage('practiceLevel', 5)
-  const [kind, setKind] = useLocalStorage<MaterialKind>('practiceKind', 'sentence')
+  const [storedKind, setKind] = useLocalStorage<MaterialKind>('practiceKind', 'sentence')
+  const kind = visibleKind(storedKind)
   const [index, setIndex] = useState(0)
   const [audio, setAudio] = useState<Blob | null>(null)
   const [audioUrl, setAudioUrl] = useState<string | null>(null)
@@ -142,18 +143,8 @@ export function TranscribePage() {
             </div>
           </section>
 
-          <Recorder onRecorded={handleRecorded} disabled={loading} />
+          <Recorder onRecorded={handleRecorded} busy={loading} />
         </>
-      )}
-
-      {audio && audioUrl && material && (
-        <section className="card">
-          <h2>Rekamanmu</h2>
-          <audio controls src={audioUrl} />
-          <a className="link-btn" href={audioUrl} download={`material-${material.id}.${extensionFor(audio.type)}`}>
-            Simpan rekaman
-          </a>
-        </section>
       )}
 
       {loading && <p aria-live="polite">Menilai ucapan…</p>}
@@ -165,6 +156,16 @@ export function TranscribePage() {
       )}
 
       {result && <AttemptFeedback result={result} />}
+
+      {audio && audioUrl && material && (
+        <section className="card">
+          <h2>Rekamanmu</h2>
+          <audio controls src={audioUrl} />
+          <a className="link-btn" href={audioUrl} download={`material-${material.id}.${extensionFor(audio.type)}`}>
+            Simpan rekaman
+          </a>
+        </section>
+      )}
 
       <footer className="credit muted">Contoh suara: {VOICEVOX_CREDIT}</footer>
     </main>

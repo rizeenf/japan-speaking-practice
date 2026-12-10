@@ -8,7 +8,7 @@ import { useLocalStorage } from '../../hooks/useLocalStorage'
 import { useRecorder } from '../../hooks/useRecorder'
 import { useAuth } from '../auth/AuthContext'
 import { AttemptFeedback } from '../practice/AttemptFeedback'
-import { KINDS, LEVELS } from '../practice/options'
+import { KINDS, LEVELS, visibleKind } from '../practice/options'
 import { useScoring } from '../practice/useScoring'
 import { VOICEVOX_CREDIT } from '../practice/voicevox'
 import { CompareAudio } from './CompareAudio'
@@ -18,8 +18,6 @@ import { useSamplePlayer } from './useSamplePlayer'
 type Mode = 'repeat' | 'together'
 
 const RATES = [0.75, 1]
-// Pasangan minimal belum adil dinilai ASR (lihat Status fase 7), jadi tidak ditawarkan.
-const SHADOW_KINDS = KINDS.filter((k) => k.value !== 'minimal_pair')
 
 /**
  * Batas rekam otomatis (detik) dari durasi contoh. Mode repeat diberi ruang
@@ -34,7 +32,8 @@ function recordLimit(duration: number | null, rate: number, mode: Mode): number 
 
 export function ShadowingPage() {
   const [level, setLevel] = useLocalStorage('shadowLevel', 5)
-  const [kind, setKind] = useLocalStorage<MaterialKind>('shadowKind', 'sentence')
+  const [storedKind, setKind] = useLocalStorage<MaterialKind>('shadowKind', 'sentence')
+  const kind = visibleKind(storedKind)
   const [rate, setRate] = useLocalStorage('shadowRate', 1)
   const [mode, setMode] = useLocalStorage<Mode>('shadowMode', 'repeat')
   const [showText, setShowText] = useLocalStorage('shadowShowText', false)
@@ -67,6 +66,12 @@ export function ShadowingPage() {
         </p>
       )}
 
+      {/* Pengaturan diringkas jadi satu baris; dibuka kalau mau diubah. */}
+      <details className="settings">
+        <summary>
+          <span aria-hidden>⚙</span> N{level} · {KINDS.find((k) => k.value === kind)?.label} · {rate}x ·{' '}
+          {mode === 'repeat' ? 'Dengar → ulangi' : 'Bersamaan'}
+        </summary>
       <div className="filter-row">
         <label>
           Level{' '}
@@ -79,7 +84,7 @@ export function ShadowingPage() {
         <label>
           Jenis{' '}
           <select value={kind} onChange={(e) => changeFilter(level, e.target.value as MaterialKind)}>
-            {SHADOW_KINDS.map((k) => (
+            {KINDS.map((k) => (
               <option key={k.value} value={k.value}>{k.label}</option>
             ))}
           </select>
@@ -105,6 +110,7 @@ export function ShadowingPage() {
           Bersamaan <span className="muted">(pakai headphone)</span>
         </label>
       </fieldset>
+      </details>
 
       {materials.isPending && <p className="muted">Memuat materi…</p>}
       {materials.isError && (

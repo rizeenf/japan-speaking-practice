@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react'
+
 import type { MoraResult, ScoreResult } from '../api/practice'
 
 const STATUS_LABEL: Record<MoraResult['status'], string> = {
@@ -17,9 +19,17 @@ type Props = { result: ScoreResult }
 
 export function ScoreCard({ result }: Props) {
   const mistakes = result.morae.filter((m) => m.status !== 'ok').length
+  const ref = useRef<HTMLElement>(null)
+
+  // Hasil baru → bawa ke layar. Di ponsel kartu skor ada di bawah lipatan,
+  // jadi tanpa ini user tidak melihat hasilnya setelah berhenti merekam.
+  useEffect(() => {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ref.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+  }, [result])
 
   return (
-    <section className="card score-card" aria-labelledby="score-title">
+    <section ref={ref} className="card score-card" aria-labelledby="score-title">
       <h2 id="score-title">Skor</h2>
       <div className="score-total">
         <span className="score-number">{Math.round(result.total)}</span>
