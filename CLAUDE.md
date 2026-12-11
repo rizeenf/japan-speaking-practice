@@ -161,7 +161,8 @@ docker compose --profile prod run --rm app seed  # isi materi + audio ke volume 
 - Kalau `docker` error `dockerDesktopLinuxEngine ... cannot find the file`, Docker Desktop belum jalan.
 - Audio tanpa jeda di awal + filter (`dynaudnorm` → `silenceremove`) → **kata pertama terpotong** (VOICEVOX bawaan hanya 0,1 dtk: kalimat turun ke 60–80, kata ke 0). `VoicevoxClient` sekarang set `prePhonemeLength`/`postPhonemeLength` = 0,5. Untuk rekaman user, `cleanFilter` diawali `adelay=250:all=1` (fase 8). Uji audio VOICEVOX yang hening awalnya dibuang: tanpa adelay 7/14 materi N5 kehilangan kata pertama (kata N4/N3 sampai skor 0), dengan adelay semuanya pulih. adelay 500/1000 ms mengubah hasil rekaman eval (02 turun ke 81,5, w09 berubah); 250 ms identik dengan filter lama di `cmd/evalstt`.
 - Target skor & audio VOICEVOX dibuat dari **teks kanji**, bukan furigana. Kagome bisa salah baca (降りそう→おりそう, 不足 tanpa rendaku, 間→ま). Seeder mencetak `PERINGATAN` kalau `Reader.Kana(text)` ≠ kana furigana → ubah kalimatnya sampai bersih. Mengganti teks materi lama = baris baru (kunci `(kind, text)`); supaya ID/riwayat tetap, `UPDATE materials SET text, ruby` dulu.
-- Go tidak membaca `.env` otomatis; default di `config.go` yang berlaku kecuali env var di-set.
+- Go tidak membaca `.env` otomatis; default di `config.go` yang berlaku kecuali env var di-set. Di mode prod, compose membaca `.env` dan hanya meneruskan variabel yang tertulis di `environment:` service `app`.
+- Container prod memakai volume `audio`, **bukan** `backend/storage/audio`. Volume kosong + DB berisi `audio_path` (pgdata dipakai bersama dev) → `/audio/*.wav` 404 → frontend diam-diam jatuh ke `speechSynthesis` (suara HP, bukan VOICEVOX). Isi volume: `docker compose --profile prod cp backend/storage/audio/. app:/app/storage/audio/` (cepat) atau `docker compose --profile prod run --rm app seed`.
 
 ## Cara kerja per sesi (hemat token)
 - Satu sesi = satu fase dari roadmap. Jangan lompat fase.

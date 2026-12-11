@@ -64,6 +64,19 @@ services:
     volumes:
       - audio:/app/storage/audio
 
+  tunnel:
+    # Cloudflare Quick Tunnel → HTTPS publik tanpa akun/domain/port.
+    #   docker compose --profile prod --profile tunnel up -d
+    #   docker compose --profile tunnel logs tunnel | grep trycloudflare
+    # URL acak *.trycloudflare.com, berganti setiap container dibuat ulang.
+    # app:8080 = nama service + port di DALAM jaringan compose.
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://app:8080
+    # Sengaja tanpa depends_on: app ada di profile lain, dan cloudflared
+    # tetap bisa jalan duluan (request ke app gagal sampai app hidup).
+
 volumes:
   pgdata:
   audio:
