@@ -1,23 +1,37 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { audioSrc, listMaterials, type Material, type MaterialKind } from '../../api/materials'
 import { Furigana } from '../../components/Furigana'
+import { EqBars, IconPlay, IconSpeaker, IconStop, Spinner } from '../../components/icons'
+import { RecordStatus } from '../../components/Recorder'
+import { ScoringPlaceholder } from '../../components/ScoringPlaceholder'
+import { Segmented } from '../../components/Segmented'
+import { Select, type SelectOption } from '../../components/Select'
 import { useLocalStorage } from '../../hooks/useLocalStorage'
 import { useRecorder } from '../../hooks/useRecorder'
+import { useSamplePlayer } from '../../hooks/useSamplePlayer'
 import { useAuth } from '../auth/AuthContext'
 import { AttemptFeedback } from '../practice/AttemptFeedback'
-import { KINDS, LEVELS, visibleKind } from '../practice/options'
+import { KINDS, LEVEL_OPTIONS, visibleKind } from '../practice/options'
+import { SampleButton } from '../practice/SampleAudio'
 import { useScoring } from '../practice/useScoring'
 import { VOICEVOX_CREDIT } from '../practice/voicevox'
 import { CompareAudio } from './CompareAudio'
-import { useSamplePlayer } from './useSamplePlayer'
 
 /** repeat = dengar dulu lalu ulangi; together = bicara bersamaan dengan contoh. */
 type Mode = 'repeat' | 'together'
 
-const RATES = [0.75, 1]
+const RATE_OPTIONS: SelectOption<number>[] = [
+  { value: 0.75, label: '0.75x', hint: 'lebih lambat' },
+  { value: 1, label: '1x', hint: 'normal' },
+]
+
+const MODE_OPTIONS: SelectOption<Mode>[] = [
+  { value: 'repeat', label: 'Dengar → ulangi' },
+  { value: 'together', label: 'Bersamaan', hint: 'pakai headphone' },
+]
 
 /**
  * Batas rekam otomatis (detik) dari durasi contoh. Mode repeat diberi ruang
@@ -39,6 +53,7 @@ export function ShadowingPage() {
   const [showText, setShowText] = useLocalStorage('shadowShowText', false)
   const [showFurigana, setShowFurigana] = useLocalStorage('showFurigana', true)
   const [index, setIndex] = useState(0)
+  const [roundBusy, setRoundBusy] = useState(false)
   const { user } = useAuth()
 
   const materials = useQuery({
@@ -72,44 +87,14 @@ export function ShadowingPage() {
           <span aria-hidden>⚙</span> N{level} · {KINDS.find((k) => k.value === kind)?.label} · {rate}x ·{' '}
           {mode === 'repeat' ? 'Dengar → ulangi' : 'Bersamaan'}
         </summary>
-      <div className="filter-row">
-        <label>
-          Level{' '}
-          <select value={level} onChange={(e) => changeFilter(Number(e.target.value), kind)}>
-            {LEVELS.map((l) => (
-              <option key={l} value={l}>N{l}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Jenis{' '}
-          <select value={kind} onChange={(e) => changeFilter(level, e.target.value as MaterialKind)}>
-            {KINDS.map((k) => (
-              <option key={k.value} value={k.value}>{k.label}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Kecepatan{' '}
-          <select value={rate} onChange={(e) => setRate(Number(e.target.value))}>
-            {RATES.map((r) => (
-              <option key={r} value={r}>{r}x</option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      <fieldset className="mode-picker">
-        <legend className="muted">Mode</legend>
-        <label>
-          <input type="radio" name="mode" checked={mode === 'repeat'} onChange={() => setMode('repeat')} />
-          Dengar → ulangi
-        </label>
-        <label>
-          <input type="radio" name="mode" checked={mode === 'together'} onChange={() => setMode('together')} />
-          Bersamaan <span className="muted">(pakai headphone)</span>
-        </label>
-      </fieldset>
+        <div className="settings-body">
+          <div className="filter-row">
+            <Select label="Level" value={level} options={LEVEL_OPTIONS} onChange={(l) => changeFilter(l, kind)} disabled={roundBusy} />
+            <Select label="Jenis" value={kind} options={KINDS} onChange={(k) => changeFilter(level, k)} disabled={roundBusy} />
+          </div>
+          <Segmented label="Kecepatan" value={rate} options={RATE_OPTIONS} onChange={setRate} disabled={roundBusy} />
+          <Segmented label="Mode" value={mode} options={MODE_OPTIONS} onChange={setMode} disabled={roundBusy} />
+        </div>
       </details>
 
       {materials.isPending && <p className="muted">Memuat materi…</p>}
@@ -134,6 +119,7 @@ export function ShadowingPage() {
           onShowFurigana={setShowFurigana}
           onPrev={() => setIndex((index - 1 + total) % total)}
           onNext={() => setIndex((index + 1) % total)}
+          onBusyChange={setRoundBusy}
         />
       )}
 
@@ -153,21 +139,44 @@ type RoundProps = {
   onShowFurigana: (v: boolean) => void
   onPrev: () => void
   onNext: () => void
+  /** true selama contoh berbunyi / mic menyala / skor dihitung (pengaturan dikunci). */
+  onBusyChange: (busy: boolean) => void
 }
 
 /** Satu putaran shadowing untuk satu materi: putar → rekam → skor → bandingkan. */
-function ShadowingRound({ material, rate, mode, position, showText, onShowText, showFurigana, onShowFurigana, onPrev, onNext }: RoundProps) {
+function ShadowingRound({
+  material,
+  rate,
+  mode,
+  position,
+  showText,
+  onShowText,
+  showFurigana,
+  onShowFurigana,
+  onPrev,
+  onNext,
+  onBusyChange,
+}: RoundProps) {
   const src = audioSrc(material)
   const sample = useSamplePlayer(src, material.text)
   const { result, error, loading, submit, reset } = useScoring()
   const [recordingUrl, setRecordingUrl] = useState<string | null>(null)
+  // true = contoh diputar lewat "Dengar saja" (bukan bagian dari putaran rekam).
+  const [preview, setPreview] = useState(false)
 
   const maxSeconds = recordLimit(sample.duration, rate, mode)
   const recorder = useRecorder({ maxSeconds, onComplete: handleRecorded })
 
   const isRecording = recorder.status === 'recording'
-  const listening = sample.playing && recorder.status === 'idle'
-  const busy = sample.playing || recorder.status !== 'idle' || loading
+  const micIdle = recorder.status === 'idle'
+  const previewing = preview && sample.playing
+  const listening = sample.playing && !preview && micIdle
+  const busy = sample.playing || !micIdle || loading
+
+  useEffect(() => {
+    onBusyChange(busy)
+  }, [busy, onBusyChange])
+  useEffect(() => () => onBusyChange(false), [onBusyChange])
 
   // Lepas object URL lama supaya tidak bocor memori.
   useEffect(() => {
@@ -185,12 +194,37 @@ function ShadowingRound({ material, rate, mode, position, showText, onShowText, 
   async function startRound() {
     reset()
     setRecordingUrl(null)
+    setPreview(false)
     if (mode === 'repeat') {
       // Mic baru dinyalakan setelah contoh selesai, jadi suara contoh tidak ikut terekam.
       if (await sample.play(rate)) await recorder.start()
     } else if (await recorder.start()) {
       void sample.play(rate)
     }
+  }
+
+  async function togglePreview() {
+    if (previewing) {
+      sample.stop()
+      return
+    }
+    setPreview(true)
+    await sample.play(rate)
+    setPreview(false)
+  }
+
+  // Tombol utama bar bawah: ikon + label mengikuti status saat ini.
+  let startIcon: ReactNode = <IconPlay />
+  let startLabel = 'Mulai shadowing'
+  if (loading) {
+    startIcon = <Spinner />
+    startLabel = 'Menilai ucapan…'
+  } else if (recorder.status === 'requesting') {
+    startIcon = <Spinner />
+    startLabel = 'Meminta izin mic…'
+  } else if (previewing) {
+    startIcon = <IconSpeaker />
+    startLabel = 'Contoh sedang diputar…'
   }
 
   return (
@@ -223,18 +257,18 @@ function ShadowingRound({ material, rate, mode, position, showText, onShowText, 
             <p className="muted">{material.meaning_id}</p>
           </>
         ) : (
-          <p className="muted">Teks disembunyikan: coba tirukan dari pendengaran dulu. Centang "Teks" kalau perlu melihatnya.</p>
+          <p className="muted">Teks disembunyikan: coba tirukan dari pendengaran dulu. Nyalakan "Teks" kalau perlu melihatnya.</p>
         )}
 
-        <button type="button" className="link-btn" onClick={() => void sample.play(rate)} disabled={busy}>
-          🔊 Dengar saja ({rate}x){sample.browserVoice && ' · suara browser'}
-        </button>
+        <SampleButton playing={previewing} disabled={busy && !previewing} onClick={() => void togglePreview()}>
+          Dengar saja ({rate}x){sample.browserVoice && ' · suara browser'}
+        </SampleButton>
 
         <div className="nav-row">
-          <button type="button" className="link-btn" onClick={onPrev} disabled={busy}>
+          <button type="button" className="secondary-btn" onClick={onPrev} disabled={busy}>
             ← Sebelumnya
           </button>
-          <button type="button" className="link-btn" onClick={onNext} disabled={busy}>
+          <button type="button" className="secondary-btn" onClick={onNext} disabled={busy}>
             Berikutnya →
           </button>
         </div>
@@ -243,17 +277,19 @@ function ShadowingRound({ material, rate, mode, position, showText, onShowText, 
       <div className="recorder">
         {isRecording ? (
           <>
-            <button type="button" className="record-btn is-recording" onClick={recorder.stop} aria-pressed>
-              Selesai
+            <button type="button" className="record-btn is-recording" onClick={recorder.stop}>
+              <IconStop />
+              <span>Selesai</span>
             </button>
-            <span className="recorder-time" aria-live="polite">
-              <strong>Ucapkan sekarang!</strong> {recorder.elapsed.toFixed(1)} / {maxSeconds} detik
-            </span>
+            <RecordStatus elapsed={recorder.elapsed} maxSeconds={maxSeconds}>
+              <strong>Ucapkan sekarang!</strong>
+            </RecordStatus>
           </>
         ) : listening ? (
           <>
-            <button type="button" className="record-btn" onClick={sample.stop}>
-              Batal
+            <button type="button" className="record-btn is-listening" onClick={sample.stop}>
+              <EqBars />
+              <span>Batal</span>
             </button>
             <span className="recorder-time" aria-live="polite">
               Dengarkan… mic menyala setelah contoh selesai.
@@ -262,11 +298,12 @@ function ShadowingRound({ material, rate, mode, position, showText, onShowText, 
         ) : (
           <button
             type="button"
-            className="record-btn"
+            className={`record-btn${loading ? ' is-busy' : ''}`}
             onClick={() => void startRound()}
             disabled={busy}
           >
-            {recorder.status === 'requesting' ? 'Meminta izin mic…' : '▶ Mulai shadowing'}
+            {startIcon}
+            <span>{startLabel}</span>
           </button>
         )}
         {recorder.error && (
@@ -279,15 +316,15 @@ function ShadowingRound({ material, rate, mode, position, showText, onShowText, 
         <p className="muted">Mode bersamaan: rekaman dan contoh mulai bersamaan. Pakai headphone supaya suara contoh tidak ikut terekam.</p>
       )}
 
-      {recordingUrl && <CompareAudio originalSrc={sample.browserVoice ? null : src} recordingUrl={recordingUrl} rate={rate} />}
-
-      {loading && <p aria-live="polite">Menilai ucapan…</p>}
+      {loading && <ScoringPlaceholder />}
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
       {result && <AttemptFeedback result={result} />}
+
+      {recordingUrl && <CompareAudio originalSrc={sample.browserVoice ? null : src} recordingUrl={recordingUrl} rate={rate} />}
     </>
   )
 }

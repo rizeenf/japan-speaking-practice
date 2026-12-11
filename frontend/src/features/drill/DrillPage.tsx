@@ -6,9 +6,11 @@ import { createAttempt, type AttemptResult } from '../../api/practice'
 import { Furigana } from '../../components/Furigana'
 import { Recorder } from '../../components/Recorder'
 import { ScoreCard } from '../../components/ScoreCard'
+import { ScoringPlaceholder } from '../../components/ScoringPlaceholder'
+import { Select } from '../../components/Select'
 import { useLocalStorage } from '../../hooks/useLocalStorage'
 import { ScoreBadge } from '../history/HistoryPage'
-import { LEVELS } from '../practice/options'
+import { LEVEL_OPTIONS } from '../practice/options'
 import { SampleAudio } from '../practice/SampleAudio'
 import { VOICEVOX_CREDIT } from '../practice/voicevox'
 import { RewardSummary } from '../progress/RewardSummary'
@@ -27,7 +29,11 @@ export function DrillPage() {
   const [result, setResult] = useState<AttemptResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [samplePlaying, setSamplePlaying] = useState(false)
+  const [micActive, setMicActive] = useState(false)
   const queryClient = useQueryClient()
+  // Selama contoh berbunyi, mic menyala, atau skor dihitung: kalimat tidak boleh berganti.
+  const locked = loading || micActive || samplePlaying
 
   const drill = useQuery({ queryKey: ['drill', level], queryFn: () => getTodayDrill(level) })
   const items = drill.data?.items ?? []
@@ -75,21 +81,16 @@ export function DrillPage() {
       <p className="muted">Set kalimat hari ini, sama untuk semua orang di level yang sama. Berganti setiap tengah malam.</p>
 
       <div className="filter-row">
-        <label>
-          Level{' '}
-          <select
-            value={level}
-            onChange={(e) => {
-              setLevel(Number(e.target.value))
-              select(null)
-            }}
-            disabled={loading}
-          >
-            {LEVELS.map((l) => (
-              <option key={l} value={l}>N{l}</option>
-            ))}
-          </select>
-        </label>
+        <Select
+          label="Level"
+          value={level}
+          options={LEVEL_OPTIONS}
+          onChange={(l) => {
+            setLevel(l)
+            select(null)
+          }}
+          disabled={locked}
+        />
         {drill.data && <span>{drill.data.date}</span>}
       </div>
 
@@ -127,13 +128,25 @@ export function DrillPage() {
               <Furigana text={current.material.ruby} show={showFurigana} />
             </p>
             <p className="muted">{current.material.meaning_id}</p>
-            <SampleAudio key={current.material.id} material={current.material} />
+            <SampleAudio
+              key={current.material.id}
+              material={current.material}
+              disabled={loading || micActive}
+              onPlayingChange={setSamplePlaying}
+            />
           </section>
 
-          <Recorder onRecorded={handleRecorded} busy={loading} />
+          <Recorder
+            onRecorded={handleRecorded}
+            busy={loading}
+            disabled={samplePlaying}
+            blockedLabel="Contoh sedang diputar…"
+            onActiveChange={setMicActive}
+          />
         </>
       )}
 
+      {loading && <ScoringPlaceholder />}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -147,7 +160,7 @@ export function DrillPage() {
       )}
       {result && <ScoreCard result={result} />}
       {result && nextUnpassed && (
-        <button type="button" className="secondary-btn" onClick={() => select(nextUnpassed.material.id)}>
+        <button type="button" className="primary-btn next-btn" onClick={() => select(nextUnpassed.material.id)} disabled={locked}>
           Kalimat berikutnya →
         </button>
       )}
@@ -170,7 +183,7 @@ export function DrillPage() {
                 className="drill-item"
                 aria-current={it.material.id === current?.material.id}
                 onClick={() => select(it.material.id)}
-                disabled={loading}
+                disabled={locked}
               >
                 <span className="drill-num">{it.passed ? '✓' : i + 1}</span>
                 <span className="drill-text" lang="ja">{it.material.text}</span>

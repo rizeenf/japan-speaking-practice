@@ -47,11 +47,11 @@ Web app latihan berbicara bahasa Jepang: user membaca/menirukan kalimat, sistem 
 │   ├── storage/audio/           # WAV VOICEVOX hasil seeder, dilayani di /audio (di-gitignore)
 └── frontend/src/
     ├── api/                     # client.ts (VITE_API_URL), practice.ts
-    ├── components/              # Recorder, ScoreCard, Furigana, AppNav (navbar desktop + bar atas/tab bar mobile)
-    ├── hooks/                   # useRecorder (MediaRecorder, auto-stop 30 dtk), useLocalStorage
+    ├── components/              # Recorder, ScoreCard, Furigana, Select, Segmented, icons, AppNav (navbar desktop + bar atas/tab bar mobile)
+    ├── hooks/                   # useRecorder (MediaRecorder, auto-stop 30 dtk), useSamplePlayer, useLocalStorage
     └── features/
         ├── practice/            # TranscribePage, SampleAudio, useScoring + AttemptFeedback (dipakai bersama), options (LEVELS/KINDS)
-        ├── shadowing/           # ShadowingPage, useSamplePlayer (kecepatan + callback selesai), CompareAudio
+        ├── shadowing/           # ShadowingPage, CompareAudio
         └── auth/ account/ (tab "Saya") drill/ history/ progress/ placement/ about/
 ```
 
@@ -254,3 +254,10 @@ docker compose --profile prod run --rm app seed  # isi materi + audio ke volume 
 - Cara cek: skrip CDP tanpa dependency (Chrome headless + emulasi 390×844 + mic palsu) di scratchpad sesi ini, tidak di-commit. Chrome headless biasa (`--screenshot`) punya lebar minimal ~500 px → hasil 390 px menyesatkan.
 - **Mic di HP asli butuh HTTPS** (`getUserMedia` hanya di secure context; `http://192.168.x.x` diblokir). Uji di HP lewat tunnel HTTPS atau Chrome DevTools device mode.
 - Belum dicoba di HP asli.
+
+### UI interaksi (2026-12-11)
+- Komponen: `Select` (dropdown kustom; desktop popover, mobile bottom sheet; keyboard pola ARIA listbox), `Segmented` (radio asli disembunyikan; kecepatan & mode shadowing), `icons.tsx`, `ScoringPlaceholder`. `<select>` bawaan tidak dipakai lagi.
+- Status saling mengunci: contoh berbunyi → tombol rekam disabled ("Contoh sedang diputar…"); mic menyala/menilai → tombol contoh, navigasi, dropdown, daftar drill/placement disabled. `Recorder` punya `onActiveChange` + `blockedLabel`; `SampleAudio` punya `onPlayingChange` dan sekarang memakai `hooks/useSamplePlayer` (dipindah dari `shadowing/`). Tombol contoh jadi "Hentikan contoh" (equalizer) saat diputar.
+- Shadowing: "Dengar saja" punya state `preview` sendiri (dulu bar bawah salah menampilkan "mic menyala setelah contoh selesai"). `CompareAudio` "Putar bergantian" bisa dihentikan.
+- CSS: efek tekan `:active` (scale + warna), hover hanya `@media (hover: hover)`, switch toggle untuk checkbox `.switch`, progress bar waktu rekam, pill tab aktif. `useRecorder` getar 15 ms saat mulai/berhenti (Android saja).
+- Dicek lewat CDP (390×844 gelap/terang + 1280 desktop, mic palsu). Belum di HP asli.

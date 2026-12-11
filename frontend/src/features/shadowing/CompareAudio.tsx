@@ -1,4 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
+
+import { EqBars, IconPlay } from '../../components/icons'
 
 type Props = {
   /** audio VOICEVOX; null = materi tanpa audio (pakai suara browser) */
@@ -13,6 +15,8 @@ export function CompareAudio({ originalSrc, recordingUrl, rate }: Props) {
   const recordingRef = useRef<HTMLAudioElement>(null)
   // true = setelah contoh selesai, lanjut putar rekaman.
   const sequenceRef = useRef(false)
+  // true selama urutan contoh → rekaman berjalan (tombol jadi "Hentikan").
+  const [sequencing, setSequencing] = useState(false)
 
   // <audio> mengembalikan playbackRate ke defaultPlaybackRate setiap kali
   // dimuat ulang, jadi set keduanya.
@@ -29,8 +33,16 @@ export function CompareAudio({ originalSrc, recordingUrl, rate }: Props) {
     if (!orig || !rec) return
     rec.pause()
     sequenceRef.current = true
+    setSequencing(true)
     orig.currentTime = 0
-    void orig.play()
+    orig.play().catch(stopSequence)
+  }
+
+  function stopSequence() {
+    sequenceRef.current = false
+    setSequencing(false)
+    originalRef.current?.pause()
+    recordingRef.current?.pause()
   }
 
   function onOriginalEnded() {
@@ -39,7 +51,13 @@ export function CompareAudio({ originalSrc, recordingUrl, rate }: Props) {
     const rec = recordingRef.current
     if (!rec) return
     rec.currentTime = 0
-    void rec.play()
+    rec.play().catch(stopSequence)
+  }
+
+  // Contoh dijeda manual di tengah urutan → batalkan urutannya.
+  // (Saat selesai normal, event pause juga muncul tapi `ended` sudah true.)
+  function onOriginalPause(e: SyntheticEvent<HTMLAudioElement>) {
+    if (sequenceRef.current && !e.currentTarget.ended) stopSequence()
   }
 
   return (
@@ -49,7 +67,14 @@ export function CompareAudio({ originalSrc, recordingUrl, rate }: Props) {
         {originalSrc ? (
           <figure>
             <figcaption className="muted">Contoh ({rate}x)</figcaption>
-            <audio ref={originalRef} controls preload="auto" src={originalSrc} onEnded={onOriginalEnded} />
+            <audio
+              ref={originalRef}
+              controls
+              preload="auto"
+              src={originalSrc}
+              onEnded={onOriginalEnded}
+              onPause={onOriginalPause}
+            />
           </figure>
         ) : (
           <p className="muted">Materi ini belum punya audio contoh untuk dibandingkan.</p>
@@ -60,14 +85,21 @@ export function CompareAudio({ originalSrc, recordingUrl, rate }: Props) {
             ref={recordingRef}
             controls
             src={recordingUrl}
-            // diputar manual → batalkan urutan otomatis
+            // diputar manual (bukan bagian urutan) → batalkan urutan otomatis
             onPlay={() => (sequenceRef.current = false)}
+            onPause={() => setSequencing(false)}
+            onEnded={() => setSequencing(false)}
           />
         </figure>
       </div>
       {originalSrc && (
-        <button type="button" className="link-btn" onClick={playBoth}>
-          ▶ Putar bergantian (contoh → kamu)
+        <button
+          type="button"
+          className={`sample-btn${sequencing ? ' is-playing' : ''}`}
+          onClick={sequencing ? stopSequence : playBoth}
+        >
+          {sequencing ? <EqBars /> : <IconPlay />}
+          <span>{sequencing ? 'Hentikan' : 'Putar bergantian (contoh → kamu)'}</span>
         </button>
       )}
     </section>

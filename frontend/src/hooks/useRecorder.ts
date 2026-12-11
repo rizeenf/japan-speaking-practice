@@ -8,6 +8,11 @@ function pickMimeType(): string | undefined {
   return PREFERRED_TYPES.find((t) => MediaRecorder.isTypeSupported(t))
 }
 
+/** Getar singkat saat mic menyala/mati (Android; Safari tidak punya vibrate). */
+function buzz() {
+  if ('vibrate' in navigator) navigator.vibrate(15)
+}
+
 type Options = {
   maxSeconds: number
   onComplete: (audio: Blob) => void
@@ -74,6 +79,7 @@ export function useRecorder({ maxSeconds, onComplete }: Options) {
     }
     rec.onstop = () => {
       clearTimer()
+      buzz()
       stream.getTracks().forEach((t) => t.stop()) // matikan indikator mic di browser
       recorderRef.current = null
       setStatus('idle')
@@ -83,6 +89,7 @@ export function useRecorder({ maxSeconds, onComplete }: Options) {
 
     recorderRef.current = rec
     rec.start()
+    buzz()
     setElapsed(0)
     setStatus('recording')
 

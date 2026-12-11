@@ -7,10 +7,12 @@ import { listBest } from '../../api/practice'
 import { extensionFor } from '../../api/speech'
 import { Furigana } from '../../components/Furigana'
 import { Recorder } from '../../components/Recorder'
+import { ScoringPlaceholder } from '../../components/ScoringPlaceholder'
+import { Select } from '../../components/Select'
 import { useLocalStorage } from '../../hooks/useLocalStorage'
 import { useAuth } from '../auth/AuthContext'
 import { AttemptFeedback } from './AttemptFeedback'
-import { KINDS, LEVELS, visibleKind } from './options'
+import { KINDS, LEVEL_OPTIONS, visibleKind } from './options'
 import { SampleAudio } from './SampleAudio'
 import { useScoring } from './useScoring'
 import { VOICEVOX_CREDIT } from './voicevox'
@@ -24,7 +26,12 @@ export function TranscribePage() {
   const [audioUrl, setAudioUrl] = useState<string | null>(null)
   const { result, error, loading, submit, reset } = useScoring()
   const [showFurigana, setShowFurigana] = useLocalStorage('showFurigana', true)
+  const [samplePlaying, setSamplePlaying] = useState(false)
+  const [micActive, setMicActive] = useState(false)
   const { user } = useAuth()
+
+  // Selama contoh berbunyi, mic menyala, atau skor dihitung: materi tidak boleh berganti.
+  const locked = loading || micActive || samplePlaying
 
   const materials = useQuery({
     queryKey: ['materials', level, kind],
@@ -82,22 +89,8 @@ export function TranscribePage() {
       )}
 
       <div className="filter-row">
-        <label>
-          Level{' '}
-          <select value={level} onChange={(e) => changeFilter(Number(e.target.value), kind)} disabled={loading}>
-            {LEVELS.map((l) => (
-              <option key={l} value={l}>N{l}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Jenis{' '}
-          <select value={kind} onChange={(e) => changeFilter(level, e.target.value as MaterialKind)} disabled={loading}>
-            {KINDS.map((k) => (
-              <option key={k.value} value={k.value}>{k.label}</option>
-            ))}
-          </select>
-        </label>
+        <Select label="Level" value={level} options={LEVEL_OPTIONS} onChange={(l) => changeFilter(l, kind)} disabled={locked} />
+        <Select label="Jenis" value={kind} options={KINDS} onChange={(k) => changeFilter(level, k)} disabled={locked} />
       </div>
 
       {materials.isPending && <p className="muted">Memuat materi…</p>}
@@ -132,22 +125,33 @@ export function TranscribePage() {
                 Skor terbaikmu: <strong>{Math.round(materialBest.best_total)}</strong> ({materialBest.attempts}× latihan)
               </p>
             )}
-            <SampleAudio key={material.id} material={material} />
+            <SampleAudio
+              key={material.id}
+              material={material}
+              disabled={loading || micActive}
+              onPlayingChange={setSamplePlaying}
+            />
             <div className="nav-row">
-              <button type="button" className="link-btn" onClick={() => goTo(index - 1)} disabled={loading}>
+              <button type="button" className="secondary-btn" onClick={() => goTo(index - 1)} disabled={locked}>
                 ← Sebelumnya
               </button>
-              <button type="button" className="link-btn" onClick={() => goTo(index + 1)} disabled={loading}>
+              <button type="button" className="secondary-btn" onClick={() => goTo(index + 1)} disabled={locked}>
                 Berikutnya →
               </button>
             </div>
           </section>
 
-          <Recorder onRecorded={handleRecorded} busy={loading} />
+          <Recorder
+            onRecorded={handleRecorded}
+            busy={loading}
+            disabled={samplePlaying}
+            blockedLabel="Contoh sedang diputar…"
+            onActiveChange={setMicActive}
+          />
         </>
       )}
 
-      {loading && <p aria-live="polite">Menilai ucapan…</p>}
+      {loading && <ScoringPlaceholder />}
 
       {error && (
         <p className="error" role="alert">

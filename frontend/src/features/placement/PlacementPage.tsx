@@ -13,6 +13,7 @@ import {
 import { Furigana } from '../../components/Furigana'
 import { Recorder } from '../../components/Recorder'
 import { ScoreCard } from '../../components/ScoreCard'
+import { ScoringPlaceholder } from '../../components/ScoringPlaceholder'
 import { useLocalStorage } from '../../hooks/useLocalStorage'
 import { useAuth } from '../auth/AuthContext'
 import { ScoreBadge } from '../history/HistoryPage'
@@ -63,6 +64,7 @@ export function PlacementPage() {
   const [showFurigana, setShowFurigana] = useLocalStorage('showFurigana', true)
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [result, setResult] = useState<PlacementAnswer | null>(null)
+  const [micActive, setMicActive] = useState(false)
 
   const latest = useQuery({ queryKey: ['placement'], queryFn: getLatestPlacement })
   const setPlacement = (p: Placement) => queryClient.setQueryData(['placement'], p)
@@ -96,6 +98,8 @@ export function PlacementPage() {
   })
 
   const busy = start.isPending || answer.isPending || finish.isPending
+  // Saat mic menyala, soal tidak boleh berganti dan tes tidak boleh diselesaikan.
+  const locked = busy || micActive
   const error = start.error ?? answer.error ?? finish.error
   const p = latest.data
 
@@ -127,7 +131,7 @@ export function PlacementPage() {
             </p>
           </section>
         )}
-        <button type="button" onClick={() => start.mutate()} disabled={busy}>
+        <button type="button" className="primary-btn" onClick={() => start.mutate()} disabled={busy}>
           {start.isPending ? 'Menyiapkan…' : p ? 'Ulangi tes' : 'Mulai tes'}
         </button>
         {latest.isError && <p className="error" role="alert">{latest.error.message}</p>}
@@ -186,7 +190,7 @@ export function PlacementPage() {
                 setSelectedId(it.material.id)
                 setResult(null)
               }}
-              disabled={busy}
+              disabled={locked}
             >
               <span className="drill-num">{i + 1}</span>
               <span className="drill-text">N{it.material.jlpt_level}</span>
@@ -220,30 +224,39 @@ export function PlacementPage() {
             </p>
             <p className="muted">{current.material.meaning_id}</p>
           </section>
-          <Recorder key={current.material.id} onRecorded={handleRecorded} disabled={busy} busy={answer.isPending} />
+          <Recorder
+            key={current.material.id}
+            onRecorded={handleRecorded}
+            disabled={busy}
+            busy={answer.isPending}
+            onActiveChange={setMicActive}
+          />
         </>
       )}
       {!current && <p>Semua soal sudah dijawab. Selesaikan tes untuk melihat level awalmu.</p>}
 
-      {answer.isPending && <p aria-live="polite">Menilai ucapan…</p>}
+      {answer.isPending && <ScoringPlaceholder />}
       {error && <p className="error" role="alert">{error.message}</p>}
 
       {result && (
         <>
           <ScoreCard result={result} />
           {items.some((i) => i.score === null) && (
-            <button type="button" className="primary-btn next-btn" onClick={next} disabled={busy}>
+            <button type="button" className="primary-btn next-btn" onClick={next} disabled={locked}>
               Soal berikutnya →
             </button>
           )}
         </>
       )}
 
-      <p>
-        <button type="button" className={current ? 'link-btn' : undefined} onClick={handleFinish} disabled={busy}>
-          {finish.isPending ? 'Menghitung…' : 'Selesaikan tes'}
-        </button>
-      </p>
+      <button
+        type="button"
+        className={current ? 'secondary-btn' : 'primary-btn'}
+        onClick={handleFinish}
+        disabled={locked}
+      >
+        {finish.isPending ? 'Menghitung…' : 'Selesaikan tes'}
+      </button>
     </main>
   )
 }
