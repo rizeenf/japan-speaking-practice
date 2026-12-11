@@ -40,16 +40,7 @@ func main() {
 		log.Fatal("ffmpeg tidak ditemukan di PATH. Install ffmpeg lalu buka terminal baru.")
 	}
 
-	// Variabel bertipe interface bisa menampung implementasi mana pun.
-	var stt speech.Transcriber
-	switch cfg.STTEngine {
-	case "whisper":
-		stt = speech.NewWhisperClient(cfg.WhisperURL)
-	case "reazon":
-		stt = speech.NewReazonClient(cfg.ReazonURL)
-	default:
-		log.Fatalf("STT_ENGINE tidak dikenal: %q (pilihan: whisper, reazon)", cfg.STTEngine)
-	}
+	stt := speech.NewReazonClient(cfg.ReazonURL)
 
 	reader, err := scoring.NewReader()
 	if err != nil {
@@ -68,7 +59,7 @@ func main() {
 
 	router := apihttp.NewRouter(apihttp.Deps{
 		STT:          stt,
-		STTEngine:    cfg.STTEngine,
+		STTEngine:    "reazon",
 		Reader:       reader,
 		Pool:         pool,
 		Tokens:       auth.NewTokens(cfg.JWTSecret),
@@ -78,7 +69,7 @@ func main() {
 		StaticDir:    cfg.StaticDir,
 	})
 
-	log.Printf("API jalan di :%s (stt: %s)", cfg.Port, cfg.STTEngine)
+	log.Printf("API jalan di :%s", cfg.Port)
 	if err := router.Run(":" + cfg.Port); err != nil {
 		log.Fatal(err)
 	}

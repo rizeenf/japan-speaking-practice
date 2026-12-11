@@ -16,11 +16,11 @@ Web app latihan berbicara bahasa Jepang: user membaca/menirukan kalimat, sistem 
 | Backend | Go + Gin v1.12. Module `github.com/rizeenf/japan-speaking-practice/backend`. `go.mod` = `go 1.26.0` (auto toolchain; Go lokal 1.23.3) |
 | Database | PostgreSQL, driver `pgx/v5` (pool), query via `sqlc`, migrasi `golang-migrate` (di-embed, jalan otomatis saat API start) |
 | Auth | JWT (access token pendek + refresh token di httpOnly cookie), password `bcrypt`. Refresh token disimpan sebagai hash SHA-256 dan dirotasi (sekali pakai) |
-| Speech-to-text | **ReazonSpeech k2 v2 (sherpa-onnx, container :8082), filter ON** — diputuskan fase 2.5. whisper.cpp tetap ada di balik `STT_ENGINE=whisper` sebagai pembanding (lihat *Speech-to-text*) |
+| Speech-to-text | **ReazonSpeech k2 v2 (sherpa-onnx, container :8082), filter ON** — diputuskan fase 2.5, whisper dihapus (lihat *Speech-to-text*) |
 | Konversi audio | `ffmpeg` dari Go (`os/exec`): webm/opus → WAV 16 kHz mono, filter pembersih opsional |
 | Teks → kana | `github.com/ikawaha/kagome/v2` v2.11.1 + kamus IPA, pakai field *pronunciation* |
 | TTS (shadowing) | VOICEVOX Engine (container), speaker 9 = 波音リツ. Audio digenerate saat materi di-insert, disimpan sebagai file. Fallback: `speechSynthesis` browser |
-| Infra lokal | `docker-compose.yml`: postgres :5433 (host), whisper :8081, reazon :8082, voicevox :50021. API :8080, Vite :5173 |
+| Infra lokal | `docker-compose.yml`: postgres :5433 (host), reazon :8082, voicevox :50021. API :8080, Vite :5173 |
 
 ## Struktur folder
 ```
@@ -29,7 +29,7 @@ Web app latihan berbicara bahasa Jepang: user membaca/menirukan kalimat, sistem 
 ├── README.md
 ├── docker-compose.yml
 ├── .env.example
-├── models/                      # ggml-small.bin, reazonspeech-k2-v2/ (diunduh manual, TIDAK di-commit)
+├── models/                      # reazonspeech-k2-v2/ (diunduh manual, TIDAK di-commit)
 ├── services/reazon/             # wrapper Go ReazonSpeech (module terpisah, cgo, hanya build di Docker)
 ├── backend/
 │   ├── cmd/api/main.go          # entry point Gin
@@ -57,15 +57,11 @@ Web app latihan berbicara bahasa Jepang: user membaca/menirukan kalimat, sistem 
 
 ## Speech-to-text
 
-### Kandidat
-| | A. whisper.cpp (sekarang) | B. ReazonSpeech k2 v2 + sherpa-onnx INT8 |
-|---|---|---|
-| Model | `./models/ggml-small.bin` (multilingual) | Zipformer transducer khusus Jepang, versi INT8 (encoder/decoder/joiner `.onnx` + `tokens.txt`) di `./models/reazonspeech-k2-v2/`. Cek nama rilis terbaru di halaman *pretrained models* sherpa-onnx |
-| Cara jalan | Container terpisah, HTTP :8081 | Opsi B1: in-process lewat `github.com/k2-fsa/sherpa-onnx-go` (cgo). Opsi B2: container terpisah dengan wrapper HTTP kecil, kontrak sama seperti whisper |
-| Timestamp | Per segmen (kalimat pendek biasanya 1 segmen) | Per token, sehingga jeda di tengah kalimat bisa dideteksi |
-| Sifat | Cenderung "membetulkan" ucapan (いい → 良い), latensi ~10 dtk untuk 2 dtk audio di CPU | Lebih literal (いい tetap いい), inference ~0,14 dtk. Tanpa tanda baca (tidak masalah, dibuang di normalisasi) |
-
-**Catatan B1 di Windows:** cgo butuh compiler C (gcc via MSYS2/MinGW) dan DLL sherpa-onnx di PATH saat run. Kalau setup ini makan lebih dari satu sesi, pakai B2. Di Docker Linux (deploy) B1 lebih mudah.
+### Engine: ReazonSpeech k2 v2 + sherpa-onnx INT8
+- Zipformer transducer khusus Jepang (encoder/decoder/joiner `.onnx` + `tokens.txt`) di `./models/reazonspeech-k2-v2/`.
+- Container terpisah (`services/reazon`, wrapper HTTP Go + cgo), `POST /inference` multipart `file` → JSON `Transcript`.
+- Timestamp per token (jeda di tengah kalimat terdeteksi), literal (いい tetap いい), tanpa tanda baca, inference ~0,14 dtk.
+- whisper.cpp dulu dipakai sebagai pembanding, **dihapus 2026-12-11** (reazon menang di fase 2.5, whisper ~10 dtk/kalimat dan butuh container + model 466 MB). Ada di git sebelum commit penghapusan kalau perlu dibandingkan lagi.
 
 ### Interface (di `internal/speech`)
 ```go
@@ -75,17 +71,16 @@ type Transcriber interface {
 
 type Transcript struct {
     Text     string
-    Duration float64   // detik
-    Segments []Segment // whisper
-    Tokens   []Token   // reazon: teks + waktu mulai per token
+    Duration float64 // detik
+    Tokens   []Token // teks + waktu mulai per token
 }
 ```
-- Engine dipilih lewat env `STT_ENGINE=whisper|reazon`.
-- Fluency: kalau `Tokens` ada, deteksi jeda antar token; kalau tidak, jatuh ke jeda antar segmen seperti sekarang.
+- Interface dipertahankan supaya engine lain bisa dipasang tanpa mengubah handler. Nama engine yang disimpan di `attempts.stt_engine` = `"reazon"` (di `cmd/api/main.go`).
+- Fluency: jeda antar token (`Transcript.Spans()`).
 - **Jangan** kirim kalimat target sebagai prompt/hotword ke engine mana pun, karena itu membuat hasil bias ke jawaban benar.
 
-### Cara memilih yang terbaik (fase 2.5)
-Jalankan `go run ./cmd/evalstt` (perluasan `cmd/evalwhisper`) ke **kedua** engine dengan rekaman yang sama, lalu catat hasilnya di bagian Status.
+### Evaluasi (`cmd/evalstt`)
+`go run ./cmd/evalstt -v` menjalankan rekaman uji ke reazon dengan filter audio **on dan off**. Pakai lagi kalau mengubah filter, scoring, atau mencoba engine baru.
 
 Set rekaman (`backend/testdata/eval/`):
 1. **Benar**: 10 kalimat N5 pertama di `backend/db/seed/materials.json` (daftar juga ada di `cmd/evalstt`), suara Rizki lewat mic biasa.
@@ -98,9 +93,7 @@ Kriteria, urut dari yang terpenting:
 3. **Latensi**: target < 2 dtk per kalimat di laptop dev.
 4. **Kemudahan deploy & RAM**.
 
-Aturan putusan: pilih engine yang menang di kriteria 1, selama lolos kriteria 2. Kalau seri, pilih yang lebih cepat. Setelah diputuskan: engine yang kalah boleh tetap ada di balik `STT_ENGINE` kalau kodenya kecil; kalau merepotkan (container, cgo), hapus dan catat alasannya di Status. Update tabel Stack setelah putusan.
-
-Evaluasi dengan filter audio **on dan off** untuk kedua engine.
+Kalau membandingkan engine baru: pilih yang menang di kriteria 1, selama lolos kriteria 2. Kalau seri, pilih yang lebih cepat.
 
 ## Cara kerja scoring
 1. Browser merekam (MediaRecorder, webm/opus) → `POST /api/practice/score` (multipart `audio` + `target`). Di fase 5 menjadi `POST /api/practice/attempts` yang juga menyimpan ke DB.
@@ -140,11 +133,10 @@ Keterbatasan: pitch accent belum dinilai. Bobot dan ambang di-tuning setelah ada
 
 ## Perintah
 ```bash
-docker compose up -d                       # postgres + whisper + reazon + voicevox
+docker compose up -d                       # postgres + reazon + voicevox
 docker compose up -d --build reazon        # setelah mengubah services/reazon
-cd backend && go run ./cmd/api             # API di :8080 (reazon, default)
-cd backend && STT_ENGINE=whisper go run ./cmd/api  # API dengan whisper (pembanding)
-cd backend && go run ./cmd/evalstt -v      # evaluasi ASR (container whisper + reazon harus jalan)
+cd backend && go run ./cmd/api             # API di :8080 (STT = reazon)
+cd backend && go run ./cmd/evalstt -v      # evaluasi ASR (container reazon harus jalan)
 cd backend && go test ./...
 cd backend && sqlc generate                # setelah mengubah db/queries atau migrasi
 cd frontend && npm run dev                 # Vite di :5173
@@ -153,10 +145,10 @@ docker compose --profile prod run --rm app seed  # isi materi + audio ke volume 
 ```
 
 ## Jebakan yang sudah ketemu
-- whisper.cpp server menganggap input WAV 16 kHz; sample rate lain terbaca salah → wajib konversi ffmpeg dulu. Sherpa-onnx juga mengharapkan 16 kHz mono.
+- Sherpa-onnx (reazon) mengharapkan WAV 16 kHz mono; sample rate lain terbaca salah → wajib konversi ffmpeg dulu.
 - Filter audio: `dynaudnorm` harus **sebelum** `silenceremove`, kalau tidak ね di akhir terpotong. Filter memperburuk audio yang sudah bersih (VOICEVOX: 10/10 tanpa filter, 9/10 dengan filter, 病院 → 両院). `ConvertToWAVRaw` tersedia untuk perbandingan. Putuskan default on/off dari rekaman mic asli.
 - Teks Jepang dari Git Bash ke curl rusak encoding-nya → pakai URL-encoded.
-- Whisper menulis bunyi yang benar dengan bentuk berbeda: を → お (切ってお), angka jadi digit (2冊), kanji vs kana (一杯/いっぱい), いい → 良い. Sudah ditangani di scoring; jangan dihapus walau ganti engine sebelum dites.
+- (Temuan era whisper) engine bisa menulis bunyi yang benar dengan bentuk berbeda: を → お (切ってお), angka jadi digit (2冊), kanji vs kana (一杯/いっぱい), いい → 良い. Sudah ditangani di scoring (`ReplaceDigits`, `writingVariants`); biarkan, tidak merugikan reazon.
 - `Dockerfile` (root) harus memakai image Go ≥ 1.26 karena `go.mod`.
 - Service `app` di compose ada di profile `prod`. Jangan pakai `${VAR:?}` di compose: interpolasi jalan untuk semua service, jadi `docker compose up -d` dev ikut gagal. Validasi secret ada di `config.Validate()`.
 - `http.ServeFile` (lewat `c.File`) menolak URL berisi `..` dengan 400 sebelum fallback SPA, jadi traversal tidak sampai ke disk (dites di `spa_test.go`).
@@ -181,7 +173,7 @@ docker compose --profile prod run --rm app seed  # isi materi + audio ke volume 
 - Tools: Go 1.23.3 (auto toolchain ke 1.26), Node 22, ffmpeg 9.1, Docker Desktop, sqlc 1.31, migrate 4.20
 
 ### Hasil fase 2.5 (ringkas, detail di git `3953e13`)
-- Putusan: **reazon + filter ON** (benar 9/10, rata 98,2, ~0,25 dtk). Whisper tetap di balik `STT_ENGINE`.
+- Putusan: **reazon + filter ON** (benar 9/10, rata 98,2, ~0,25 dtk). Whisper dihapus 2026-12-11.
 - Masalah terbuka (untuk fase lanjut):
   - Kesalahan fonetik halus (vokal panjang, ん, っ, つ→す) dikoreksi model bahasa → skor 94–100. Butuh forced alignment / confidence.
   - Partikel salah hanya turun ke 91–95 (1 mora). Pertimbangkan bobot/ambang.
@@ -248,7 +240,7 @@ docker compose --profile prod run --rm app seed  # isi materi + audio ke volume 
 - `docker-compose.yml`: service `app` (profile `prod`, port `APP_PORT` default 8000, volume `audio`, DB/reazon/voicevox lewat nama service). `.env.example` + `APP_PORT`/`APP_URL`.
 - Halaman `/about` (kredit `VOICEVOX:波音リツ`, ReazonSpeech, kagome), link "Tentang" di navbar; boleh dibuka sebelum placement.
 - Diuji di container: seed 155 materi + audio (~3,7 menit), `/`, `/placement` → index, aset cache, `/audio/1.wav`, `/api/nope` 404, attempt materi 1 = 100 (ffmpeg + reazon dari container), `/about`. RAM: app ~160 MB, reazon ~590 MB, postgres ~30 MB, voicevox ~560 MB (hanya untuk seed). `go vet`, `go test`, `tsc -b`, `oxlint`.
-- Belum: hosting VPS + HTTPS (reverse proxy, `COOKIE_SECURE=true`), backup volume `pgdata`/`audio`. Whisper tidak ikut image production.
+- Belum: hosting VPS + HTTPS (reverse proxy, `COOKIE_SECURE=true`), backup volume `pgdata`/`audio`.
 - Masalah terbuka yang masih ada: lihat fase 2.5 (kesalahan fonetik halus) dan fase 7 (pasangan minimal disembunyikan di shadowing).
 
 ### UI mobile (2026-12-11, setelah fase 10)

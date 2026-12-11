@@ -1,7 +1,7 @@
 # env
 .env
 
-# whisper models (besar, unduh manual)
+# model ASR (besar, unduh manual)
 models/*.bin
 models/reazonspeech-k2-v2/
 models/*.tar.bz2

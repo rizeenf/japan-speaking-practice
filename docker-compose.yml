@@ -17,25 +17,6 @@ services:
       timeout: 3s
       retries: 10
 
-  whisper:
-    # whisper.cpp server. Model diunduh manual ke ./models (lihat README).
-    image: ghcr.io/ggml-org/whisper.cpp:main
-    restart: unless-stopped
-    entrypoint: ["whisper-server"]
-    command:
-      - "-m"
-      - "/models/${WHISPER_MODEL:-ggml-small.bin}"
-      - "--host"
-      - "0.0.0.0"
-      - "--port"
-      - "8080"
-      - "-l"
-      - "ja"
-    ports:
-      - "8081:8080"   # 8080 di host dipakai API Go
-    volumes:
-      - ./models:/models:ro
-
   reazon:
     # ReazonSpeech k2 v2 (sherpa-onnx), wrapper Go di services/reazon.
     # Model diunduh manual ke ./models/reazonspeech-k2-v2 (lihat README).
@@ -69,7 +50,6 @@ services:
         condition: service_started
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-app}@postgres:5432/${POSTGRES_DB:-japanese_speaking}?sslmode=disable
-      STT_ENGINE: reazon
       REAZON_URL: http://reazon:8080
       VOICEVOX_URL: http://voicevox:50021
       VOICEVOX_SPEAKER: ${VOICEVOX_SPEAKER:-9}

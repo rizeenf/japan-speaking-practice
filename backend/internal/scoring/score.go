@@ -8,7 +8,7 @@ import (
 
 // Segment adalah potongan transkrip dengan timestamp (detik).
 // Sengaja didefinisikan ulang di sini (tidak import package speech)
-// supaya package scoring tidak bergantung pada Whisper.
+// supaya package scoring tidak bergantung pada engine STT.
 type Segment struct {
 	Start float64
 	End   float64

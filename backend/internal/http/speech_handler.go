@@ -18,8 +18,8 @@ import (
 
 // speechHandler melayani transkripsi dan latihan (lihat practice_handler.go).
 type speechHandler struct {
-	stt    speech.Transcriber // interface: whisper atau reazon
-	engine string             // "whisper" / "reazon", dicatat di attempt
+	stt    speech.Transcriber // interface, implementasinya reazon
+	engine string             // nama engine, dicatat di attempt
 	reader *scoring.Reader
 	pool   *pgxpool.Pool // untuk transaksi (lihat saveAttempt)
 	q      *db.Queries
@@ -36,7 +36,7 @@ func (h *speechHandler) transcribe(c *gin.Context) {
 }
 
 // transcribeUpload membaca field "audio", mengonversi ke WAV, lalu
-// mengirim ke Whisper. Kalau gagal, response error sudah ditulis dan
+// mengirim ke engine STT. Kalau gagal, response error sudah ditulis dan
 // ok = false, jadi pemanggil cukup `return`.
 func (h *speechHandler) transcribeUpload(c *gin.Context) (t speech.Transcript, ok bool) {
 	file, err := c.FormFile("audio")
@@ -65,7 +65,7 @@ func (h *speechHandler) transcribeUpload(c *gin.Context) (t speech.Transcript, o
 		return t, false
 	}
 
-	// context.WithTimeout: ffmpeg + whisper harus selesai dalam 60 detik.
+	// context.WithTimeout: ffmpeg + STT harus selesai dalam 60 detik.
 	// Kalau client memutus koneksi, ctx juga batal karena diturunkan
 	// dari c.Request.Context().
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 60*time.Second)

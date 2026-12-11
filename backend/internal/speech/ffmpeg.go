@@ -1,5 +1,5 @@
 // Package speech berisi semua yang berhubungan dengan audio:
-// konversi ffmpeg, client STT (whisper, reazon), dan client VOICEVOX.
+// konversi ffmpeg, client STT (reazon), dan client VOICEVOX.
 package speech
 
 import (
@@ -9,7 +9,7 @@ import (
 	"os/exec"
 )
 
-// cleanFilter membersihkan rekaman mic sebelum dikirim ke whisper.
+// cleanFilter membersihkan rekaman mic sebelum dikirim ke engine STT.
 // Filter dijalankan berurutan (dipisah koma):
 //   - adelay: sisipkan 0,25 detik hening di AWAL. Tanpa bantalan ini, rekaman
 //     yang langsung berisi suara (user bicara begitu mic menyala) kehilangan
@@ -35,7 +35,7 @@ const cleanFilter = "adelay=250:all=1," +
 const trimStart = "silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.3"
 
 // ConvertToWAV mengubah file audio apa pun (webm/opus, mp3, wav 24 kHz, dll)
-// menjadi WAV 16 kHz mono 16-bit, format yang diharapkan whisper.cpp,
+// menjadi WAV 16 kHz mono 16-bit, format yang diharapkan sherpa-onnx,
 // sekaligus membersihkan audionya (lihat cleanFilter).
 //
 // ctx dipakai supaya proses ffmpeg ikut dimatikan kalau request dibatalkan

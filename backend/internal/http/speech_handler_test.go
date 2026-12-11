@@ -15,17 +15,16 @@ func TestTiming(t *testing.T) {
 		want []scoring.Segment
 	}{
 		{
-			"token lebih diutamakan",
+			"per token, End kosong = Start",
 			speech.Transcript{
-				Segments: []speech.Segment{{Start: 0, End: 2}},
-				Tokens:   []speech.Token{{Text: "キョ", Start: 0.1, End: 0.25}, {Text: "ウ", Start: 0.3}},
+				Tokens: []speech.Token{{Text: "キョ", Start: 0.1, End: 0.25}, {Text: "ウ", Start: 0.3}},
 			},
 			[]scoring.Segment{{Start: 0.1, End: 0.25}, {Start: 0.3, End: 0.3}},
 		},
 		{
-			"tanpa token pakai segmen",
-			speech.Transcript{Segments: []speech.Segment{{Start: 0, End: 1.5}}},
-			[]scoring.Segment{{Start: 0, End: 1.5}},
+			"tanpa token",
+			speech.Transcript{},
+			[]scoring.Segment{},
 		},
 	}
 	for _, tt := range tests {

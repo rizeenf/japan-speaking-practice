@@ -1,6 +1,6 @@
 import { apiFetch } from './client'
 
-export type Segment = {
+export type Token = {
   text: string
   start: number
   end: number
@@ -9,7 +9,7 @@ export type Segment = {
 export type Transcript = {
   text: string
   duration: number
-  segments: Segment[]
+  tokens?: Token[]
 }
 
 export function transcribe(audio: Blob): Promise<Transcript> {

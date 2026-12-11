@@ -62,7 +62,7 @@ var writingVariants = strings.NewReplacer(
 	"良い", "いい",
 )
 
-// Evaluate adalah pintu masuk utama: teks target dan transkrip Whisper
+// Evaluate adalah pintu masuk utama: teks target dan transkrip engine
 // (boleh kanji) → skor lengkap.
 func (r *Reader) Evaluate(target, transcript string, segs []Segment) (Result, error) {
 	return ScoreMorae(r.Morae(target), r.Morae(transcript), segs)

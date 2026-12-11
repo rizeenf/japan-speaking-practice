@@ -24,7 +24,7 @@ Belum: hosting publik (VPS + HTTPS).
 - **Backend:** Go, Gin
 - **Database:** PostgreSQL (pgx, sqlc, golang-migrate)
 - **Auth:** JWT access token + refresh token di cookie httpOnly, password bcrypt
-- **Speech-to-text:** [ReazonSpeech](https://research.reazon.jp/projects/ReazonSpeech/) k2 v2 lewat [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (default). [whisper.cpp](https://github.com/ggml-org/whisper.cpp) `small` tersedia sebagai pembanding.
+- **Speech-to-text:** [ReazonSpeech](https://research.reazon.jp/projects/ReazonSpeech/) k2 v2 lewat [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx).
 - **Text-to-speech:** [VOICEVOX Engine](https://github.com/VOICEVOX/voicevox_engine)
 - **Audio:** ffmpeg (konversi ke WAV 16 kHz mono + filter pembersih)
 - **Teks ke kana:** [kagome](https://github.com/ikawaha/kagome)
@@ -57,26 +57,18 @@ Belum: hosting publik (VPS + HTTPS).
    cp sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01/{encoder-epoch-99-avg-1.int8.onnx,decoder-epoch-99-avg-1.onnx,joiner-epoch-99-avg-1.int8.onnx,tokens.txt} models/reazonspeech-k2-v2/
    ```
 
-   Whisper (sekitar 466 MB, opsional, hanya untuk pembanding):
-
-   ```bash
-   curl -L -o models/ggml-small.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin
-   ```
-
-2. **Opsional:** salin `.env.example` ke `.env` untuk mengganti password atau model yang dipakai Docker Compose. Backend tidak membaca `.env`; variabelnya di-export di shell (lihat *Environment variable*).
+2. **Opsional:** salin `.env.example` ke `.env` untuk mengganti password atau jumlah thread reazon yang dipakai Docker Compose. Backend tidak membaca `.env`; variabelnya di-export di shell (lihat *Environment variable*).
 
 3. **Jalankan layanan pendukung:**
 
    ```bash
    docker compose up -d postgres reazon voicevox
-   # whisper hanya kalau dibutuhkan: docker compose up -d whisper
    ```
 
    | Layanan   | Port host | Keterangan |
    |-----------|-----------|------------|
    | Postgres  | 5433      | Bukan 5432, supaya tidak bentrok dengan PostgreSQL yang terpasang di host |
    | ReazonSpeech | 8082   | Model dimuat sekitar 10 detik saat container start |
-   | Whisper   | 8081      | Opsional |
    | VOICEVOX  | 50021     | |
 
 4. **Jalankan API:**
@@ -170,9 +162,7 @@ curl -F "audio=@rekaman.webm" -F "target=<target.txt" http://localhost:8080/api/
 | `JWT_SECRET` | kosong | Wajib di production, minimal 32 karakter (`openssl rand -base64 48`). Kalau kosong di dev, API memakai secret acak per proses |
 | `COOKIE_SECURE` | `false` | `true` kalau API dilayani lewat HTTPS |
 | `FRONTEND_URL` | `http://localhost:5173` | Origin yang diizinkan CORS |
-| `STT_ENGINE` | `reazon` | `reazon` atau `whisper` |
 | `REAZON_URL` | `http://localhost:8082` | |
-| `WHISPER_URL` | `http://localhost:8081` | |
 | `VOICEVOX_URL` | `http://localhost:50021` | Dipakai `cmd/seed` |
 | `VOICEVOX_SPEAKER` | `9` | ID gaya suara (波音リツ). Kalau diganti, ubah juga kredit di `frontend/src/features/practice/voicevox.ts` |
 | `AUDIO_DIR` | `storage/audio` | Folder audio materi, relatif ke `backend/` |

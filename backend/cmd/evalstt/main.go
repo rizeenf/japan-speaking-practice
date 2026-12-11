@@ -1,13 +1,13 @@
-// Command evalstt membandingkan engine speech-to-text pada rekaman uji.
+// Command evalstt mengevaluasi engine speech-to-text pada rekaman uji.
 //
-// Setiap rekaman di -dir dijalankan ke semua engine × (tanpa / dengan
-// filter audio), lalu dinilai dengan scoring engine yang sama seperti
+// Setiap rekaman di -dir dijalankan ke reazon (tanpa / dengan filter
+// audio), lalu dinilai dengan scoring engine yang sama seperti
 // endpoint /api/practice/score.
 //
-// Cara pakai (dari folder backend, container whisper & reazon jalan):
+// Cara pakai (dari folder backend, container reazon jalan):
 //
 //	go run ./cmd/evalstt
-//	go run ./cmd/evalstt -engines reazon -v
+//	go run ./cmd/evalstt -v
 package main
 
 import (
@@ -80,9 +80,7 @@ type stats struct {
 
 func main() {
 	dir := flag.String("dir", "testdata/eval", "folder berisi rekaman")
-	whisperURL := flag.String("whisper", "http://localhost:8081", "URL whisper.cpp server")
 	reazonURL := flag.String("reazon", "http://localhost:8082", "URL server reazon")
-	engines := flag.String("engines", "whisper,reazon", "engine yang diuji, dipisah koma")
 	verbose := flag.Bool("v", false, "tampilkan daftar mora salah per kalimat")
 	flag.Parse()
 
@@ -91,21 +89,10 @@ func main() {
 		log.Fatal(err)
 	}
 
-	var configs []config
-	for _, e := range strings.Split(*engines, ",") {
-		var stt speech.Transcriber
-		switch strings.TrimSpace(e) {
-		case "whisper":
-			stt = speech.NewWhisperClient(*whisperURL)
-		case "reazon":
-			stt = speech.NewReazonClient(*reazonURL)
-		default:
-			log.Fatalf("engine tidak dikenal: %q", e)
-		}
-		configs = append(configs,
-			config{e + " raw", stt, speech.ConvertToWAVRaw},
-			config{e + " filter", stt, speech.ConvertToWAV},
-		)
+	stt := speech.NewReazonClient(*reazonURL)
+	configs := []config{
+		{"reazon raw", stt, speech.ConvertToWAVRaw},
+		{"reazon filter", stt, speech.ConvertToWAV},
 	}
 
 	tmp, err := os.MkdirTemp("", "evalstt-*")
